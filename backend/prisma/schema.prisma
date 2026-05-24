@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ClassroomStatus {
+  OCCUPIED
+  EMPTY
+  PARTIAL
+}
+
+enum AlertType {
+  IRREGULAR_OCCUPANCY
+  MISSED_CLASS
+  OVER_CAPACITY
+  MAINTENANCE
+}
+
+enum AlertPriority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+model Classroom {
+  id        String            @id
+  name      String
+  building  String
+  floor     Int
+  capacity  Int
+  status    ClassroomStatus   @default(EMPTY)
+  readings  OccupancyReading[]
+  schedules ClassSchedule[]
+  alerts    Alert[]
+  devices   Device[]
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+}
+
+model OccupancyReading {
+  id             String    @id @default(cuid())
+  classroomId    String
+  peopleCount    Int
+  confidence     Float
+  occupied       Boolean
+  source         String
+  frameId        String?
+  detectedAt     DateTime
+  createdAt      DateTime  @default(now())
+  classroom      Classroom @relation(fields: [classroomId], references: [id])
+
+  @@index([classroomId, detectedAt])
+}
+
+model Device {
+  id          String    @id
+  classroomId String
+  type        String
+  ipAddress   String?
+  lastSeenAt  DateTime?
+  classroom   Classroom @relation(fields: [classroomId], references: [id])
+}
+
+model ClassSchedule {
+  id                String    @id @default(cuid())
+  classroomId       String
+  courseName        String
+  professor         String
+  weekday           Int
+  startsAt          String
+  endsAt            String
+  expectedStudents  Int
+  classroom         Classroom @relation(fields: [classroomId], references: [id])
+
+  @@index([classroomId, weekday])
+}
+
+model Alert {
+  id          String        @id @default(cuid())
+  classroomId String
+  type        AlertType
+  message     String
+  priority    AlertPriority
+  resolved    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  classroom   Classroom     @relation(fields: [classroomId], references: [id])
+
+  @@index([classroomId, resolved])
+}

@@ -1,0 +1,12 @@
+node_modules
+frontend/dist
+backend/dist
+.git
+.env
+.env.*
+!.env.example
+_borrador_dashboard
+vision-service/.venv
+**/__pycache__
+**/*.pyc
+*.log
