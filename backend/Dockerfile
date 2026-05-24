@@ -1,4 +1,4 @@
-FROM node:20-alpine AS base
+FROM node:20-bullseye-slim AS base
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
 
@@ -6,10 +6,13 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY backend/package.json backend/package.json
 COPY frontend/package.json frontend/package.json
+COPY backend backend
+COPY frontend frontend
 RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 COPY backend backend
+RUN pnpm --filter backend install --frozen-lockfile
 RUN pnpm --filter backend prisma:generate
 RUN pnpm --filter backend build
 

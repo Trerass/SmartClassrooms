@@ -42,6 +42,7 @@ services:
       MQTT_TOPIC_DETECTIONS: campus/eafit/aulas/+/detections
       MQTT_TOPIC_HEALTH: campus/eafit/aulas/+/health
       FRONTEND_ORIGIN: http://localhost:5173
+      SKIP_PRISMA: "true"
     ports:
       - "4000:4000"
     depends_on:
