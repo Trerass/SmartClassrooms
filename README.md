@@ -1,4 +1,4 @@
-# EAFIT Smart Campus
+# EAFIT SmartClassrooms
 
 Plataforma de aulas inteligentes para monitorear ocupacion, generar alertas, consultar historicos y visualizar el estado del campus en tiempo real.
 
