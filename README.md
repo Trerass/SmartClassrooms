@@ -18,7 +18,7 @@ ESP32-CAM
 
 - Node.js 20 o superior.
 - pnpm 9 o superior.
-- Docker Desktop, para PostgreSQL y Mosquitto.
+- Docker Desktop, para PostgreSQL, Mosquitto y Redis.
 - Python 3.10 o superior, para el servicio de vision.
 - Arduino IDE o PlatformIO, para cargar el firmware en ESP32-CAM.
 
@@ -68,6 +68,7 @@ Esta es la forma mas simple de usar el proyecto completo desde Docker Desktop. L
 - Backend Node.js.
 - PostgreSQL.
 - Mosquitto MQTT.
+- Redis (cola de fotos pendientes).
 
 Primera vez, desde la raiz:
 
@@ -85,6 +86,7 @@ URLs:
 - API alertas: `http://localhost:4000/api/alerts`
 - MQTT: `localhost:1883`
 - PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
 
 Para detener todo:
 
@@ -109,10 +111,10 @@ El contenedor del backend ejecuta automaticamente `prisma db push` y carga las a
 
 ## Infraestructura local para desarrollo manual
 
-Levanta PostgreSQL y Mosquitto:
+Levanta solo la infraestructura (PostgreSQL, Mosquitto y Redis); backend y frontend se corren con `pnpm dev`:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres mosquitto redis
 ```
 
 Verifica que los servicios esten activos:
@@ -124,6 +126,7 @@ docker compose ps
 Puertos usados:
 
 - PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
 - Mosquitto MQTT: `localhost:1883`
 - Mosquitto WebSockets: `localhost:9001`
 
@@ -239,7 +242,7 @@ El build genera:
 
 ## Flujo recomendado de desarrollo
 
-1. Levanta Docker con PostgreSQL y Mosquitto.
+1. Levanta Docker con PostgreSQL, Mosquitto y Redis.
 2. Ejecuta migraciones y seed.
 3. Corre backend.
 4. Corre frontend.
