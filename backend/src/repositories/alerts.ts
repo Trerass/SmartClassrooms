@@ -1,0 +1,30 @@
+import { AlertPriority, AlertType } from "@prisma/client";
+import { prisma } from "../prisma.js";
+
+export function listRecent(take = 100) {
+  return prisma.alert.findMany({
+    include: { classroom: true },
+    orderBy: { createdAt: "desc" },
+    take
+  });
+}
+
+export function resolve(id: string) {
+  return prisma.alert.update({ where: { id }, data: { resolved: true } });
+}
+
+/** Crea las alertas de mantenimiento que no estén ya abiertas, con dos consultas para cualquier número de salones. */
+export async function createMaintenanceAlerts(alerts: { classroomId: string; message: string }[]) {
+  if (alerts.length === 0) return 0;
+  const open = await prisma.alert.findMany({
+    where: { type: AlertType.MAINTENANCE, resolved: false, classroomId: { in: alerts.map((a) => a.classroomId) } },
+    select: { classroomId: true }
+  });
+  const alreadyOpen = new Set(open.map((a) => a.classroomId));
+  const { count } = await prisma.alert.createMany({
+    data: alerts
+      .filter((a) => !alreadyOpen.has(a.classroomId))
+      .map((a) => ({ ...a, type: AlertType.MAINTENANCE, priority: AlertPriority.HIGH }))
+  });
+  return count;
+}

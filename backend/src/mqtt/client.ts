@@ -2,7 +2,7 @@ import mqtt from "mqtt";
 import { z } from "zod";
 import type { Server } from "socket.io";
 import { env } from "../config.js";
-import { prisma } from "../prisma.js";
+import { saveReading } from "../repositories/readings.js";
 
 const detectionSchema = z.object({
   aulaId: z.string(),
@@ -30,16 +30,14 @@ export function connectMqtt(io: Server) {
 
     try {
       const parsed = detectionSchema.parse(JSON.parse(payload.toString()));
-      const reading = await prisma.occupancyReading.create({
-        data: {
-          classroomId: parsed.aulaId,
-          peopleCount: parsed.peopleCount,
-          confidence: parsed.confidence,
-          occupied: parsed.occupied,
-          source: parsed.source,
-          frameId: parsed.frameId,
-          detectedAt: parsed.timestamp ? new Date(parsed.timestamp) : new Date()
-        }
+      const reading = await saveReading({
+        classroomId: parsed.aulaId,
+        peopleCount: parsed.peopleCount,
+        confidence: parsed.confidence,
+        occupied: parsed.occupied,
+        source: parsed.source,
+        frameId: parsed.frameId,
+        detectedAt: parsed.timestamp ? new Date(parsed.timestamp) : new Date()
       });
 
       io.emit("occupancy:updated", reading);

@@ -1,17 +1,11 @@
 import { Router } from "express";
-import { prisma } from "../prisma.js";
+import { listRecent, resolve } from "../repositories/alerts.js";
 
 export const alertsRouter = Router();
 
 alertsRouter.get("/", async (_req, res, next) => {
   try {
-    const alerts = await prisma.alert.findMany({
-      include: { classroom: true },
-      orderBy: { createdAt: "desc" },
-      take: 100
-    });
-
-    res.json(alerts);
+    res.json(await listRecent());
   } catch (error) {
     next(error);
   }
@@ -19,12 +13,7 @@ alertsRouter.get("/", async (_req, res, next) => {
 
 alertsRouter.patch("/:id/resolve", async (req, res, next) => {
   try {
-    const alert = await prisma.alert.update({
-      where: { id: req.params.id },
-      data: { resolved: true }
-    });
-
-    res.json(alert);
+    res.json(await resolve(req.params.id));
   } catch (error) {
     next(error);
   }
