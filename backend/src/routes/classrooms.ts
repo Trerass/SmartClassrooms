@@ -6,7 +6,7 @@ export const classroomsRouter = Router();
 classroomsRouter.get("/", async (_req, res, next) => {
   try {
     const classrooms = await prisma.classroom.findMany({
-      orderBy: [{ building: "asc" }, { floor: "asc" }, { id: "asc" }],
+      orderBy: [{ buildingId: "asc" }, { floor: "asc" }, { id: "asc" }],
       include: {
         readings: {
           orderBy: { detectedAt: "desc" },
