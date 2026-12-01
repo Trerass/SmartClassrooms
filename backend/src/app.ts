@@ -4,6 +4,7 @@ import { env } from "./config.js";
 import { buildingsRouter } from "./routes/buildings.js";
 import { classroomsRouter } from "./routes/classrooms.js";
 import { alertsRouter } from "./routes/alerts.js";
+import { agenteRouter } from "./routes/agente.js";
 
 // Separado de server.ts para poder probar las rutas sin arrancar MQTT ni los jobs.
 export const app = express();
@@ -17,6 +18,7 @@ app.get("/health", (_req, res) => {
 app.use("/api/buildings", buildingsRouter);
 app.use("/api/classrooms", classroomsRouter);
 app.use("/api/alerts", alertsRouter);
+app.use("/api/preguntar", agenteRouter);
 
 app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(error);

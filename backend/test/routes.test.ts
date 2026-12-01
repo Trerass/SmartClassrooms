@@ -55,3 +55,14 @@ test("GET /classrooms/:id trae horario y alertas, y 404 si no existe", async () 
   assert.ok(Array.isArray(body.schedules) && Array.isArray(body.alerts));
   assert.equal((await get("/classrooms/no-existe")).status, 404);
 });
+
+test("POST /preguntar rechaza preguntas vacías o muy largas sin llamar al agente", async () => {
+  for (const pregunta of ["", "   ", "x".repeat(501)]) {
+    const res = await fetch(`${base}/preguntar`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pregunta })
+    });
+    assert.equal(res.status, 400);
+  }
+});

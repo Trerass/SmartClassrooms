@@ -105,3 +105,17 @@ Puedes validar el flujo completo usando una webcam del computador:
 4. Abre el dashboard: `pnpm --filter frontend dev`.
 
 Con esto se prueba YOLO -> MQTT -> backend -> Socket.IO -> dashboard.
+
+## Agente de ocupación
+
+`agente.py` responde preguntas sobre la ocupación con herramientas que leen el backend
+(`GET /api/classrooms...`): `listar_salones(bloque, piso)`, `contar_personas(salon)`,
+`calcular_ocupacion(salon)` y `salones_mas_llenos(bloque, n)`. Es una copia adaptada del agente de
+SmartClassrooms-Roles. Necesita `NVIDIA_API_KEY` en `vision-service/.env` y el backend corriendo.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn agente_api:app --port 8001
+```
+
+El dashboard pregunta por `POST /api/preguntar` del backend, que reenvía a `AGENTE_URL` (por defecto `http://localhost:8001`).
+Pruebas sin clave ni red: `python test_agente.py`.
