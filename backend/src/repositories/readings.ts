@@ -23,18 +23,19 @@ export function latestByClassroom(filter: { buildingId?: string; floor?: number;
   if (filter.floor !== undefined) conditions.push(Prisma.sql`c."floor" = ${filter.floor}`);
   if (filter.classroomId !== undefined) conditions.push(Prisma.sql`c."id" = ${filter.classroomId}`);
 
-  // DISTINCT ON usa el índice (classroomId, detectedAt): una sola consulta para cualquier número de salones,
-  // en vez de traer todas las lecturas y quedarse con la última en memoria.
+  // LATERAL: por cada salón, una búsqueda corta en el índice (classroomId, detectedAt). Un DISTINCT ON sobre
+  // toda la tabla recorría el historial completo al filtrar por bloque o piso.
   return prisma.$queryRaw<LatestReading[]>`
     SELECT c."id" AS "classroomId", c."name", c."buildingId", c."floor", c."capacity",
            r."peopleCount" AS "total", r."students", r."cleaning", r."security", r."undetermined",
            r."slot", r."detectedAt"
     FROM "Classroom" c
-    LEFT JOIN (
-      SELECT DISTINCT ON ("classroomId") *
-      FROM "OccupancyReading"
-      ORDER BY "classroomId", "detectedAt" DESC
-    ) r ON r."classroomId" = c."id"
+    LEFT JOIN LATERAL (
+      SELECT * FROM "OccupancyReading"
+      WHERE "classroomId" = c."id"
+      ORDER BY "detectedAt" DESC
+      LIMIT 1
+    ) r ON TRUE
     WHERE ${Prisma.join(conditions, " AND ")}
     ORDER BY c."buildingId", c."floor", c."id"`;
 }

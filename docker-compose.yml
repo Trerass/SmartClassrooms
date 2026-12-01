@@ -58,6 +58,10 @@ services:
       MQTT_TOPIC_HEALTH: campus/eafit/aulas/+/health
       FRONTEND_ORIGIN: http://localhost:5173
       SKIP_PRISMA: "true"
+      # El agente (vision-service/agente_api.py) corre en el equipo, fuera de Docker.
+      AGENTE_URL: http://host.docker.internal:8001
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # en Linux no existe por defecto
     ports:
       - "4000:4000"
     depends_on:

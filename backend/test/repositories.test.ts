@@ -3,7 +3,7 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { prisma } from "../src/prisma.js";
 import { latestByClassroom, saveReading } from "../src/repositories/readings.js";
-import { createMaintenanceAlerts } from "../src/repositories/alerts.js";
+import { createMaintenanceAlerts, resolveMaintenanceAlerts } from "../src/repositories/alerts.js";
 
 const SOURCE = "test-repositorios";
 const lectura = (slot: string | null, total: number, minutos: number) => ({
@@ -49,7 +49,7 @@ test("la última lectura por salón, filtrada por bloque y piso", async () => {
   assert.equal(solo.classroomId, "38-102");
 });
 
-test("no duplica alertas de mantenimiento ya abiertas", async () => {
+test("no duplica alertas de mantenimiento abiertas y las cierra cuando vuelven las lecturas", async () => {
   // Bloque y salón propios: los salones reales pueden tener ya alertas abiertas creadas por el job de 30 minutos.
   const bloque = "zz-test-repositorios";
   const salon = `${bloque}-101`;
@@ -63,6 +63,9 @@ test("no duplica alertas de mantenimiento ya abiertas", async () => {
     const alerta = [{ classroomId: salon, message: `${SOURCE}: sin lecturas` }];
     assert.equal(await createMaintenanceAlerts(alerta), 1);
     assert.equal(await createMaintenanceAlerts(alerta), 0);
+    assert.equal(await resolveMaintenanceAlerts([salon]), 1);
+    assert.equal(await resolveMaintenanceAlerts([salon]), 0);
+    assert.equal(await createMaintenanceAlerts(alerta), 1); // cerrada la anterior, puede abrirse otra
   } finally {
     await prisma.alert.deleteMany({ where: { classroomId: salon } });
     await prisma.classroom.delete({ where: { id: salon } });

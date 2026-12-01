@@ -38,3 +38,13 @@ export async function openAlertCounts(buildingId: string) {
   });
   return new Map(groups.map((g) => [g.classroomId, g._count._all]));
 }
+
+/** Cierra las alertas de mantenimiento abiertas de salones que volvieron a enviar lecturas. */
+export async function resolveMaintenanceAlerts(classroomIds: string[]) {
+  if (classroomIds.length === 0) return 0;
+  const { count } = await prisma.alert.updateMany({
+    where: { type: AlertType.MAINTENANCE, resolved: false, classroomId: { in: classroomIds } },
+    data: { resolved: true }
+  });
+  return count;
+}

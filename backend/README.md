@@ -145,7 +145,7 @@ Payload esperado:
 
 Cuando llega una deteccion valida, el backend:
 
-1. Guarda la lectura en PostgreSQL (si trae franja, un reintento reemplaza la lectura en vez de duplicarla).
+1. Guarda la lectura en PostgreSQL. Este mensaje no trae roles, así que las personas quedan como `undetermined` (rol desconocido), no como 0 estudiantes.
 2. Emite `occupancy:updated` por Socket.IO solo a la sala del bloque del salon.
 
 ## Archivos importantes
