@@ -1,0 +1,60 @@
+import { useEffect, useState } from "react";
+
+const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:4000";
+
+export type Resumen = { classrooms: number; withData: number; people: number; occupancyPct: number | null };
+export type Bloque = Resumen & { id: string; name: string; floors: number };
+export type PisoResumen = Resumen & { floor: number; openAlerts: number };
+export type BloqueDetalle = Bloque & { floorsSummary: PisoResumen[] };
+export type Salon = {
+  classroomId: string;
+  name: string;
+  buildingId: string;
+  floor: number;
+  capacity: number;
+  total: number | null; // null = no llegó foto ("Sin datos")
+  students: number | null;
+  cleaning: number | null;
+  security: number | null;
+  undetermined: number | null;
+  occupancyPct: number | null;
+  detectedAt: string | null;
+};
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${apiUrl}/api${path}`);
+  if (!res.ok) throw new Error(res.status === 404 ? "No encontrado" : `Error ${res.status} del servidor`);
+  return res.json();
+}
+
+export const api = {
+  bloques: () => get<Bloque[]>("/buildings"),
+  bloque: (id: string) => get<BloqueDetalle>(`/buildings/${encodeURIComponent(id)}`),
+  salones: (bloque: string, piso: number) =>
+    get<Salon[]>(`/classrooms?building=${encodeURIComponent(bloque)}&floor=${piso}`)
+};
+
+/** Carga una vez por cada `key`; ignora respuestas viejas si el usuario ya navegó a otra vista. */
+export function useApi<T>(load: () => Promise<T>, key: string) {
+  const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  useEffect(() => {
+    let vigente = true;
+    setState({ loading: true });
+    load()
+      .then((data) => vigente && setState({ data, loading: false }))
+      .catch((e: Error) => vigente && setState({ error: e.message, loading: false }));
+    return () => {
+      vigente = false;
+    };
+  }, [key]);
+  return state;
+}
+
+/** Mismo criterio de color en campus, bloque, piso y salón. */
+export function colorOcupacion(pct: number | null) {
+  if (pct === null) return { bg: "bg-slate-200", text: "text-slate-600", label: "Sin datos" };
+  if (pct === 0) return { bg: "bg-gray-300", text: "text-gray-700", label: "Vacío" };
+  if (pct > 90) return { bg: "bg-red-500", text: "text-white", label: "Lleno" };
+  if (pct > 50) return { bg: "bg-green-500", text: "text-white", label: "Ocupado" };
+  return { bg: "bg-yellow-400", text: "text-gray-900", label: "Parcial" };
+}

@@ -6,7 +6,7 @@ export function RootLayout() {
   const location = useLocation();
 
   const navItems = [
-    { path: "/", label: "Dashboard", icon: LayoutDashboard },
+    { path: "/", label: "Campus", icon: LayoutDashboard },
     { path: "/alertas", label: "Alertas", icon: AlertTriangle },
     { path: "/horarios", label: "Horarios", icon: Calendar },
     { path: "/reportes", label: "Reportes", icon: FileText },
@@ -27,13 +27,7 @@ export function RootLayout() {
                 <p className="text-sm text-gray-500">Universidad EAFIT</p>
               </div>
             </div>
-            
-            <div className="flex items-center gap-4">
-              <div className="text-right text-sm">
-                <p className="text-gray-900 font-medium">Edificio 38</p>
-                <p className="text-gray-500">6 aulas monitoreadas</p>
-              </div>
-            </div>
+
           </div>
         </div>
       </header>
@@ -44,7 +38,7 @@ export function RootLayout() {
           <div className="flex gap-6">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.path;
+              const isActive = item.path === "/" ? location.pathname === "/" || location.pathname.startsWith("/bloque") : location.pathname === item.path;
               
               return (
                 <Link
