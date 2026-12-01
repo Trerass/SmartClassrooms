@@ -66,3 +66,12 @@ test("POST /preguntar rechaza preguntas vacías o muy largas sin llamar al agent
     assert.equal(res.status, 400);
   }
 });
+
+test("GET /schedules exige el bloque y filtra por piso", async () => {
+  assert.equal((await get("/schedules")).status, 400);
+  assert.equal((await get("/schedules?building=38&floor=uno")).status, 400);
+  const { status, body } = await get("/schedules?building=38&floor=1");
+  assert.equal(status, 200);
+  const pisos = new Set((await prisma.classroom.findMany({ where: { buildingId: "38", floor: 1 } })).map((c) => c.id));
+  assert.ok(body.every((c: { classroomId: string }) => pisos.has(c.classroomId)));
+});

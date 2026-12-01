@@ -50,7 +50,22 @@ test("la última lectura por salón, filtrada por bloque y piso", async () => {
 });
 
 test("no duplica alertas de mantenimiento ya abiertas", async () => {
-  const alerta = [{ classroomId: "38-101", message: `${SOURCE}: sin lecturas` }];
-  assert.equal(await createMaintenanceAlerts(alerta), 1);
-  assert.equal(await createMaintenanceAlerts(alerta), 0);
+  // Bloque y salón propios: los salones reales pueden tener ya alertas abiertas creadas por el job de 30 minutos.
+  const bloque = "zz-test-repositorios";
+  const salon = `${bloque}-101`;
+  await prisma.building.upsert({ where: { id: bloque }, create: { id: bloque, name: bloque, floors: 1 }, update: {} });
+  await prisma.classroom.upsert({
+    where: { id: salon },
+    create: { id: salon, name: salon, buildingId: bloque, floor: 1, capacity: 10 },
+    update: {}
+  });
+  try {
+    const alerta = [{ classroomId: salon, message: `${SOURCE}: sin lecturas` }];
+    assert.equal(await createMaintenanceAlerts(alerta), 1);
+    assert.equal(await createMaintenanceAlerts(alerta), 0);
+  } finally {
+    await prisma.alert.deleteMany({ where: { classroomId: salon } });
+    await prisma.classroom.delete({ where: { id: salon } });
+    await prisma.building.delete({ where: { id: bloque } });
+  }
 });

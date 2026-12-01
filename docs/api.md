@@ -43,6 +43,7 @@ La misma forma en `GET /api/classrooms`, `GET /api/classrooms/:id` y en el aviso
 | `GET /api/classrooms/:id/readings` | Últimas 200 lecturas del salón, de la más nueva a la más vieja | Gráfica del salón |
 | `GET /api/alerts` | Últimas 100 alertas con su salón | Vista Alertas |
 | `PATCH /api/alerts/:id/resolve` | La alerta marcada como resuelta | Vista Alertas |
+| `GET /api/schedules?building=38&floor=1` | Clases del bloque (y piso, opcional): `[{ id, classroomId, courseName, professor, weekday, startsAt, endsAt, expectedStudents }]`. `weekday`: 1 = lunes ... 5 = viernes; horas `"HH:MM"`. 400 sin `building` | Página de Horarios |
 | `POST /api/preguntar` | Body `{ "pregunta": "..." }` (1 a 500 caracteres). Responde `{ respuesta, pasos: [{ herramienta, argumentos, resultado }], limite_alcanzado }`. 502 si el agente no responde | Panel del asistente |
 | `GET /health` | `{ status: "ok" }` | Monitoreo |
 

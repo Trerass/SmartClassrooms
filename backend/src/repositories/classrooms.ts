@@ -18,3 +18,11 @@ export function getClassroomExtras(id: string) {
     }
   });
 }
+
+/** Horario de los salones de un bloque (y piso, si se da), para ver un piso completo con una sola consulta. */
+export function listSchedules(filter: { buildingId: string; floor?: number }) {
+  return prisma.classSchedule.findMany({
+    where: { classroom: { buildingId: filter.buildingId, ...(filter.floor !== undefined && { floor: filter.floor }) } },
+    orderBy: [{ classroomId: "asc" }, { weekday: "asc" }, { startsAt: "asc" }]
+  });
+}

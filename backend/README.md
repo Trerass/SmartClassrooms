@@ -104,6 +104,7 @@ GET   /api/buildings/:id
 GET   /api/classrooms?building=&floor=
 GET   /api/classrooms/:id
 GET   /api/classrooms/:id/readings
+GET   /api/schedules?building=&floor=
 GET   /api/alerts
 PATCH /api/alerts/:id/resolve
 POST  /api/preguntar

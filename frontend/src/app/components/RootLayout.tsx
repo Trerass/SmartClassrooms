@@ -39,7 +39,7 @@ export function RootLayout() {
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:gap-6 sm:px-0">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = item.path === "/" ? location.pathname === "/" || location.pathname.startsWith("/bloque") : location.pathname === item.path;
+              const isActive = item.path === "/" ? location.pathname === "/" || location.pathname.startsWith("/bloque") : location.pathname.startsWith(item.path);
               
               return (
                 <Link

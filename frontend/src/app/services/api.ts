@@ -21,7 +21,19 @@ export type Salon = {
   detectedAt: string | null;
 };
 
-export type Paso = { herramienta: string; argumentos: unknown; resultado: unknown };
+/** Una clase del horario. weekday: 1 = lunes ... 5 = viernes; horas "HH:MM". */
+export type Clase = {
+  id: string;
+  classroomId: string;
+  courseName: string;
+  professor: string;
+  weekday: number;
+  startsAt: string;
+  endsAt: string;
+  expectedStudents: number;
+};
+
+export type Paso ={ herramienta: string; argumentos: unknown; resultado: unknown };
 export type Respuesta = { respuesta: string; pasos: Paso[]; limite_alcanzado: boolean };
 
 async function get<T>(path: string, init?: RequestInit): Promise<T> {
@@ -46,6 +58,9 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ pregunta })
     }),
+  horarios: (bloque: string, piso: number) =>
+    get<Clase[]>(`/schedules?building=${encodeURIComponent(bloque)}&floor=${piso}`),
+  salon: (id: string) => get<Salon & { schedules: Clase[] }>(`/classrooms/${encodeURIComponent(id)}`),
   bloques: () => get<Bloque[]>("/buildings"),
   bloque: (id: string) => get<BloqueDetalle>(`/buildings/${encodeURIComponent(id)}`),
   salones: (bloque: string, piso: number) =>
