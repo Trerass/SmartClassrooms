@@ -2,6 +2,8 @@
 
 Plataforma de aulas inteligentes para monitorear ocupacion, generar alertas, consultar historicos y visualizar el estado del campus en tiempo real.
 
+Se esta escalando de un bloque de prueba (bloque 38) a **40 bloques x 15 salones = 600 salones**. El plan y la arquitectura estan en `docs/arquitectura-escalable.md`; el trabajo va en la rama `campus/t04-entorno`.
+
 El proyecto esta organizado como una arquitectura completa IoT + IA:
 
 ```text
@@ -18,7 +20,7 @@ ESP32-CAM
 
 - Node.js 20 o superior.
 - pnpm 9 o superior.
-- Docker Desktop, para PostgreSQL y Mosquitto.
+- Docker Desktop, para PostgreSQL, Mosquitto y Redis.
 - Python 3.10 o superior, para el servicio de vision.
 - Arduino IDE o PlatformIO, para cargar el firmware en ESP32-CAM.
 
@@ -32,7 +34,7 @@ pnpm.cmd install
 
 - `frontend`: dashboard React + Vite + TypeScript basado en el borrador.
 - `backend`: API REST, Socket.IO, cliente MQTT, Prisma y tareas programadas.
-- `vision-service`: deteccion de personas con YOLO/OpenCV y publicacion MQTT.
+- `vision-service`: deteccion de personas con YOLO/OpenCV y publicacion MQTT, y el agente de preguntas (`agente.py`, `agente_api.py`).
 - `esp32-firmware`: firmware base para ESP32-CAM.
 - `docs`: arquitectura, roadmap y decisiones tecnicas.
 - `_borrador_dashboard`: maqueta original recibida como referencia visual.
@@ -68,6 +70,7 @@ Esta es la forma mas simple de usar el proyecto completo desde Docker Desktop. L
 - Backend Node.js.
 - PostgreSQL.
 - Mosquitto MQTT.
+- Redis (cola de fotos pendientes).
 
 Primera vez, desde la raiz:
 
@@ -75,7 +78,7 @@ Primera vez, desde la raiz:
 docker compose up -d --build
 ```
 
-Ese comando construye las imagenes y deja el proyecto registrado en Docker Desktop. Despues de eso puedes abrir Docker Desktop y usar el boton Start/Stop del proyecto `sinfo-proyecto`.
+Ese comando construye las imagenes y deja el proyecto registrado en Docker Desktop. Despues de eso puedes abrir Docker Desktop y usar el boton Start/Stop del proyecto `smartclassrooms`.
 
 URLs:
 
@@ -85,6 +88,7 @@ URLs:
 - API alertas: `http://localhost:4000/api/alerts`
 - MQTT: `localhost:1883`
 - PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
 
 Para detener todo:
 
@@ -96,7 +100,7 @@ Para reiniciar desde Docker Desktop:
 
 1. Abre Docker Desktop.
 2. Ve a `Containers`.
-3. Busca el proyecto `sinfo-proyecto`.
+3. Busca el proyecto `smartclassrooms`.
 4. Presiona Start.
 
 Si cambias codigo de `frontend` o `backend`, reconstruye:
@@ -105,14 +109,14 @@ Si cambias codigo de `frontend` o `backend`, reconstruye:
 docker compose up -d --build
 ```
 
-El contenedor del backend ejecuta automaticamente `prisma db push` y carga las aulas iniciales al arrancar.
+**Importante:** en `docker-compose.yml` el backend tiene `SKIP_PRISMA: "true"`, asi que el contenedor **no** crea las tablas ni carga las aulas. La primera vez, aplicalas desde tu equipo (ver "Base de datos"), con `DATABASE_URL` apuntando a `localhost:5432`.
 
 ## Infraestructura local para desarrollo manual
 
-Levanta PostgreSQL y Mosquitto:
+Levanta solo la infraestructura (PostgreSQL, Mosquitto y Redis); backend y frontend se corren con `pnpm dev`:
 
 ```bash
-docker compose up -d
+docker compose up -d postgres mosquitto redis
 ```
 
 Verifica que los servicios esten activos:
@@ -124,6 +128,7 @@ docker compose ps
 Puertos usados:
 
 - PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
 - Mosquitto MQTT: `localhost:1883`
 - Mosquitto WebSockets: `localhost:9001`
 
@@ -135,11 +140,13 @@ Genera Prisma Client:
 pnpm prisma:generate
 ```
 
-Ejecuta migraciones:
+Aplica las migraciones (crea las tablas o las actualiza; no pregunta nada):
 
 ```bash
-pnpm prisma:migrate
+pnpm --filter backend exec prisma migrate deploy
 ```
+
+Si cambias `backend/prisma/schema.prisma`, crea una migracion nueva con `pnpm prisma:migrate` (pide un nombre).
 
 Carga aulas iniciales:
 
@@ -166,8 +173,24 @@ URLs principales:
 
 - Dashboard: `http://localhost:5173`
 - Backend health check: `http://localhost:4000/health`
+- API bloques: `http://localhost:4000/api/buildings`
 - API aulas: `http://localhost:4000/api/classrooms`
 - API alertas: `http://localhost:4000/api/alerts`
+
+El dashboard navega Campus -> Bloque -> Piso -> Salon, se actualiza en vivo por bloque y tiene el boton **Asistente** abajo a la derecha. Todas las rutas, sus respuestas y el aviso de Socket.IO estan en `docs/api.md`.
+
+## Agente de preguntas
+
+El panel **Asistente** del dashboard llama a `POST /api/preguntar`, que reenvia al agente en `http://localhost:8001`. Para levantarlo (con el backend corriendo):
+
+```powershell
+cd vision-service
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install fastapi==0.162.3 uvicorn==0.54.0 openai==3.50.0 python-dotenv==1.0.1
+.\.venv\Scripts\python.exe -m uvicorn agente_api:app --port 8001
+```
+
+Necesita `NVIDIA_API_KEY` en `vision-service/.env` (copia `vision-service/.env.example`; la clave nunca se sube al repo). Sin el agente, el resto del dashboard funciona y el panel muestra que el asistente no esta disponible.
 
 ## Servicio de vision
 
@@ -224,6 +247,19 @@ Pasos generales:
 
 Mas detalle en `esp32-firmware/README.md`.
 
+## Pruebas
+
+```bash
+pnpm --filter backend test
+```
+
+Las pruebas de rutas y repositorios usan la base local: necesitan PostgreSQL arriba, las migraciones y el seed. Las del agente no necesitan clave ni red:
+
+```bash
+cd vision-service
+python test_agente.py
+```
+
 ## Validacion
 
 Compila frontend y backend:
@@ -239,16 +275,19 @@ El build genera:
 
 ## Flujo recomendado de desarrollo
 
-1. Levanta Docker con PostgreSQL y Mosquitto.
+1. Levanta Docker con PostgreSQL, Mosquitto y Redis.
 2. Ejecuta migraciones y seed.
 3. Corre backend.
 4. Corre frontend.
-5. Corre `vision-service` para publicar detecciones.
-6. Conecta ESP32-CAM cuando el servicio de vision este listo.
+5. Corre el agente (`agente_api.py`) si vas a usar el Asistente.
+6. Corre `vision-service` para publicar detecciones.
+7. Conecta ESP32-CAM cuando el servicio de vision este listo.
 
 ## Documentacion adicional
 
-- `docs/architecture.md`: arquitectura, topicos MQTT y flujo de datos.
+- `docs/arquitectura-escalable.md`: arquitectura para 600 salones, cuando se toma la foto y division del trabajo.
+- `docs/api.md`: contrato de las rutas, del aviso de Socket.IO y de las herramientas del agente.
+- `docs/architecture.md`: arquitectura original, topicos MQTT y flujo de datos.
 - `docs/roadmap.md`: fases sugeridas por sprint.
 - `frontend/README.md`: ejecucion y estructura del dashboard.
 - `backend/README.md`: API, base de datos, MQTT y scripts.

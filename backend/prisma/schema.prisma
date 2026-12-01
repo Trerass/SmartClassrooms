@@ -26,33 +26,50 @@ enum AlertPriority {
   LOW
 }
 
+model Building {
+  id         String      @id
+  name       String
+  floors     Int
+  classrooms Classroom[]
+}
+
 model Classroom {
-  id        String            @id
-  name      String
-  building  String
-  floor     Int
-  capacity  Int
-  status    ClassroomStatus   @default(EMPTY)
-  readings  OccupancyReading[]
-  schedules ClassSchedule[]
-  alerts    Alert[]
-  devices   Device[]
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  id         String             @id
+  name       String
+  buildingId String
+  building   Building           @relation(fields: [buildingId], references: [id])
+  floor      Int
+  capacity   Int
+  status     ClassroomStatus    @default(EMPTY)
+  readings   OccupancyReading[]
+  schedules  ClassSchedule[]
+  alerts     Alert[]
+  devices    Device[]
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@index([buildingId, floor])
 }
 
 model OccupancyReading {
-  id             String    @id @default(cuid())
-  classroomId    String
-  peopleCount    Int
-  confidence     Float
-  occupied       Boolean
-  source         String
-  frameId        String?
-  detectedAt     DateTime
-  createdAt      DateTime  @default(now())
-  classroom      Classroom @relation(fields: [classroomId], references: [id])
+  id           String    @id @default(cuid())
+  classroomId  String
+  peopleCount  Int
+  students     Int       @default(0)
+  cleaning     Int       @default(0)
+  security     Int       @default(0)
+  undetermined Int       @default(0)
+  // Franja de la captura programada: con (classroomId, slot) único, un reintento reemplaza en vez de duplicar.
+  slot         String?
+  confidence   Float
+  occupied     Boolean
+  source       String
+  frameId      String?
+  detectedAt   DateTime
+  createdAt    DateTime  @default(now())
+  classroom    Classroom @relation(fields: [classroomId], references: [id])
 
+  @@unique([classroomId, slot])
   @@index([classroomId, detectedAt])
 }
 
@@ -66,15 +83,15 @@ model Device {
 }
 
 model ClassSchedule {
-  id                String    @id @default(cuid())
-  classroomId       String
-  courseName        String
-  professor         String
-  weekday           Int
-  startsAt          String
-  endsAt            String
-  expectedStudents  Int
-  classroom         Classroom @relation(fields: [classroomId], references: [id])
+  id               String    @id @default(cuid())
+  classroomId      String
+  courseName       String
+  professor        String
+  weekday          Int
+  startsAt         String
+  endsAt           String
+  expectedStudents Int
+  classroom        Classroom @relation(fields: [classroomId], references: [id])
 
   @@index([classroomId, weekday])
 }

@@ -1,12 +1,13 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { Building2, LayoutDashboard, AlertTriangle, FileText, Calendar } from "lucide-react";
 import { cn } from "./ui/utils";
+import { Asistente } from "./Asistente";
 
 export function RootLayout() {
   const location = useLocation();
 
   const navItems = [
-    { path: "/", label: "Dashboard", icon: LayoutDashboard },
+    { path: "/", label: "Campus", icon: LayoutDashboard },
     { path: "/alertas", label: "Alertas", icon: AlertTriangle },
     { path: "/horarios", label: "Horarios", icon: Calendar },
     { path: "/reportes", label: "Reportes", icon: FileText },
@@ -27,13 +28,7 @@ export function RootLayout() {
                 <p className="text-sm text-gray-500">Universidad EAFIT</p>
               </div>
             </div>
-            
-            <div className="flex items-center gap-4">
-              <div className="text-right text-sm">
-                <p className="text-gray-900 font-medium">Edificio 38</p>
-                <p className="text-gray-500">6 aulas monitoreadas</p>
-              </div>
-            </div>
+
           </div>
         </div>
       </header>
@@ -41,17 +36,17 @@ export function RootLayout() {
       {/* Navigation */}
       <nav className="bg-white border-b border-gray-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex gap-6">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:gap-6 sm:px-0">
             {navItems.map((item) => {
               const Icon = item.icon;
-              const isActive = location.pathname === item.path;
+              const isActive = item.path === "/" ? location.pathname === "/" || location.pathname.startsWith("/bloque") : location.pathname.startsWith(item.path);
               
               return (
                 <Link
                   key={item.path}
                   to={item.path}
                   className={cn(
-                    "flex items-center gap-2 px-3 py-4 border-b-2 transition-colors",
+                    "flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-4 border-b-2 transition-colors",
                     isActive
                       ? "border-blue-600 text-blue-600"
                       : "border-transparent text-gray-600 hover:text-gray-900 hover:border-gray-300"
@@ -71,9 +66,11 @@ export function RootLayout() {
         <Outlet />
       </main>
 
+      <Asistente />
+
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-24 sm:pb-6">
           <p className="text-center text-sm text-gray-500">
             EAFIT Smart Campus - ESP32-CAM, YOLO, MQTT y analítica en tiempo real - Universidad EAFIT © 2026
           </p>

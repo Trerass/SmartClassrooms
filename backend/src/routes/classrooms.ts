@@ -1,25 +1,28 @@
 import { Router } from "express";
-import { prisma } from "../prisma.js";
+import { getClassroomExtras } from "../repositories/classrooms.js";
+import { latestByClassroom, listForClassroom } from "../repositories/readings.js";
+import { withOccupancy } from "../services/occupancy.js";
 
 export const classroomsRouter = Router();
 
-classroomsRouter.get("/", async (_req, res, next) => {
+/** Salones con su último conteo por rol. Filtros opcionales: ?building=38&floor=1 */
+classroomsRouter.get("/", async (req, res, next) => {
   try {
-    const classrooms = await prisma.classroom.findMany({
-      orderBy: [{ building: "asc" }, { floor: "asc" }, { id: "asc" }],
-      include: {
-        readings: {
-          orderBy: { detectedAt: "desc" },
-          take: 1
-        },
-        alerts: {
-          where: { resolved: false },
-          orderBy: { createdAt: "desc" }
-        }
-      }
-    });
+    const { building, floor } = req.query;
+    if (building !== undefined && typeof building !== "string") return res.status(400).json({ error: "building inválido" });
+    if (floor !== undefined && !/^\d+$/.test(String(floor))) return res.status(400).json({ error: "floor debe ser un número" });
+    const rows = await latestByClassroom({ buildingId: building, floor: floor === undefined ? undefined : Number(floor) });
+    res.json(rows.map(withOccupancy));
+  } catch (error) {
+    next(error);
+  }
+});
 
-    res.json(classrooms);
+classroomsRouter.get("/:id", async (req, res, next) => {
+  try {
+    const [[row], extras] = await Promise.all([latestByClassroom({ classroomId: req.params.id }), getClassroomExtras(req.params.id)]);
+    if (!row || !extras) return res.status(404).json({ error: "Salón no encontrado" });
+    res.json({ ...withOccupancy(row), ...extras });
   } catch (error) {
     next(error);
   }
@@ -27,13 +30,7 @@ classroomsRouter.get("/", async (_req, res, next) => {
 
 classroomsRouter.get("/:id/readings", async (req, res, next) => {
   try {
-    const readings = await prisma.occupancyReading.findMany({
-      where: { classroomId: req.params.id },
-      orderBy: { detectedAt: "desc" },
-      take: 200
-    });
-
-    res.json(readings);
+    res.json(await listForClassroom(req.params.id));
   } catch (error) {
     next(error);
   }
