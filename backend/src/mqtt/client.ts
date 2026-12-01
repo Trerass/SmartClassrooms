@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Server } from "socket.io";
 import { env } from "../config.js";
 import { saveReading } from "../repositories/readings.js";
+import { notifyReading } from "../realtime.js";
 
 const detectionSchema = z.object({
   aulaId: z.string(),
@@ -30,7 +31,7 @@ export function connectMqtt(io: Server) {
 
     try {
       const parsed = detectionSchema.parse(JSON.parse(payload.toString()));
-      const reading = await saveReading({
+      await saveReading({
         classroomId: parsed.aulaId,
         peopleCount: parsed.peopleCount,
         confidence: parsed.confidence,
@@ -40,7 +41,7 @@ export function connectMqtt(io: Server) {
         detectedAt: parsed.timestamp ? new Date(parsed.timestamp) : new Date()
       });
 
-      io.emit("occupancy:updated", reading);
+      await notifyReading(io, parsed.aulaId);
     } catch (error) {
       console.error("Payload MQTT invalido", error);
     }

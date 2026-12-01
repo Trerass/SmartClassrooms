@@ -21,13 +21,26 @@ export type Salon = {
   detectedAt: string | null;
 };
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${apiUrl}/api${path}`);
-  if (!res.ok) throw new Error(res.status === 404 ? "No encontrado" : `Error ${res.status} del servidor`);
+export type Paso = { herramienta: string; argumentos: unknown; resultado: unknown };
+export type Respuesta = { respuesta: string; pasos: Paso[]; limite_alcanzado: boolean };
+
+async function get<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${apiUrl}/api${path}`, init);
+  if (!res.ok) {
+    // El backend y el agente explican el error en { error } o { detail }; si no, un texto genérico.
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error ?? body.detail ?? (res.status === 404 ? "No encontrado" : `Error ${res.status} del servidor`));
+  }
   return res.json();
 }
 
 export const api = {
+  preguntar: (pregunta: string) =>
+    get<Respuesta>("/preguntar", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ pregunta })
+    }),
   bloques: () => get<Bloque[]>("/buildings"),
   bloque: (id: string) => get<BloqueDetalle>(`/buildings/${encodeURIComponent(id)}`),
   salones: (bloque: string, piso: number) =>
@@ -39,7 +52,7 @@ export function useApi<T>(load: () => Promise<T>, key: string) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
   useEffect(() => {
     let vigente = true;
-    setState({ loading: true });
+    setState((s) => ({ data: s.data, loading: true })); // conserva lo anterior mientras recarga: sin parpadeo
     load()
       .then((data) => vigente && setState({ data, loading: false }))
       .catch((e: Error) => vigente && setState({ error: e.message, loading: false }));

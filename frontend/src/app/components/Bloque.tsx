@@ -1,13 +1,19 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AlertTriangle, ArrowRight } from "lucide-react";
 import { Card, CardContent } from "./ui/card";
-import { Estado, Migas } from "./Migas";
+import { EnVivo, Estado, Migas } from "./Migas";
+import { useBloqueEnVivo } from "../services/realtime";
 import { api, colorOcupacion, useApi } from "../services/api";
 import { cn } from "./ui/utils";
 
 export function Bloque() {
   const { bloqueId = "" } = useParams();
-  const { data, loading, error } = useApi(() => api.bloque(bloqueId), bloqueId);
+  // Cada aviso en vivo vuelve a pedir el resumen: los % por piso se calculan en el backend.
+  const [version, setVersion] = useState(0);
+  const conectado = useBloqueEnVivo(bloqueId, () => setVersion((v) => v + 1));
+  const { data, error } = useApi(() => api.bloque(bloqueId), `${bloqueId}#${version}`);
+  const loading = !data && !error;
 
   return (
     <div className="space-y-6">
@@ -16,7 +22,10 @@ export function Bloque() {
       {data && (
         <>
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">{data.name}</h2>
+            <div className="flex items-center justify-between gap-4">
+              <h2 className="text-2xl font-bold text-gray-900">{data.name}</h2>
+              <EnVivo conectado={conectado} />
+            </div>
             <p className="text-gray-500 mt-1">
               {data.classrooms} salones, {data.withData} con datos, {data.people} personas ·{" "}
               {data.occupancyPct === null ? "sin datos" : `${data.occupancyPct}% de ocupación`}

@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { Building2, LayoutDashboard, AlertTriangle, FileText, Calendar } from "lucide-react";
 import { cn } from "./ui/utils";
+import { Asistente } from "./Asistente";
 
 export function RootLayout() {
   const location = useLocation();
@@ -64,6 +65,8 @@ export function RootLayout() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <Outlet />
       </main>
+
+      <Asistente />
 
       {/* Footer */}
       <footer className="bg-white border-t border-gray-200 mt-12">
