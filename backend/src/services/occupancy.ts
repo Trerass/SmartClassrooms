@@ -53,3 +53,8 @@ export function summarizeBy<K extends string | number>(rows: ClassroomCount[], k
   }
   return [...groups].map(([k, g]) => ({ key: k, ...summarize(g) }));
 }
+
+/** Agrega el porcentaje a un salón con su último conteo; sin foto queda en null ("Sin datos"). */
+export function withOccupancy<T extends { total: number | null; capacity: number }>(row: T) {
+  return { ...row, occupancyPct: row.total === null ? null : occupancyPct(row.total, row.capacity) };
+}

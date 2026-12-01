@@ -28,3 +28,13 @@ export async function createMaintenanceAlerts(alerts: { classroomId: string; mes
   });
   return count;
 }
+
+/** Alertas abiertas por salón de un bloque, en una sola consulta. */
+export async function openAlertCounts(buildingId: string) {
+  const groups = await prisma.alert.groupBy({
+    by: ["classroomId"],
+    where: { resolved: false, classroom: { buildingId } },
+    _count: { _all: true }
+  });
+  return new Map(groups.map((g) => [g.classroomId, g._count._all]));
+}

@@ -1,11 +1,19 @@
 import { prisma } from "../prisma.js";
 
-/** La misma forma que ya lee el dashboard: cada salón con su última lectura y sus alertas abiertas. */
-export function listWithLatestAndAlerts() {
-  return prisma.classroom.findMany({
-    orderBy: [{ buildingId: "asc" }, { floor: "asc" }, { id: "asc" }],
-    include: {
-      readings: { orderBy: { detectedAt: "desc" }, take: 1 },
+export function listBuildings() {
+  return prisma.building.findMany({ orderBy: { id: "asc" } });
+}
+
+export function getBuilding(id: string) {
+  return prisma.building.findUnique({ where: { id } });
+}
+
+/** Lo que la vista de salón muestra además del último conteo: su horario y sus alertas abiertas. */
+export function getClassroomExtras(id: string) {
+  return prisma.classroom.findUnique({
+    where: { id },
+    select: {
+      schedules: { orderBy: [{ weekday: "asc" }, { startsAt: "asc" }] },
       alerts: { where: { resolved: false }, orderBy: { createdAt: "desc" } }
     }
   });
