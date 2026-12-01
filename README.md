@@ -37,7 +37,6 @@ pnpm.cmd install
 - `vision-service`: deteccion de personas con YOLO/OpenCV y publicacion MQTT, y el agente de preguntas (`agente.py`, `agente_api.py`).
 - `esp32-firmware`: firmware base para ESP32-CAM.
 - `docs`: arquitectura, roadmap y decisiones tecnicas.
-- `_borrador_dashboard`: maqueta original recibida como referencia visual.
 - `infra`: configuracion local de Mosquitto.
 
 ## Instalacion inicial
