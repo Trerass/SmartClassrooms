@@ -37,8 +37,18 @@ export function EnVivo({ conectado }: { conectado: boolean }) {
   );
 }
 
-export function Estado({ loading, error }: { loading: boolean; error?: string }) {
-  if (loading) return <p className="text-gray-500">Cargando…</p>;
-  if (error) return <p className="text-red-600" role="alert">No se pudo cargar: {error}</p>;
+export function Estado({ loading, error, onRetry }: { loading: boolean; error?: string; onRetry?: () => void }) {
+  if (error)
+    return (
+      <div className="flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between" role="alert">
+        <p className="text-red-700">No se pudo cargar: {error}</p>
+        {onRetry && (
+          <button onClick={onRetry} className="self-start rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100">
+            Reintentar
+          </button>
+        )}
+      </div>
+    );
+  if (loading) return <p className="text-gray-500" role="status">Cargando…</p>;
   return null;
 }

@@ -3,6 +3,7 @@ import { RootLayout } from "./components/RootLayout";
 import { Campus } from "./components/Campus";
 import { Bloque } from "./components/Bloque";
 import { Piso } from "./components/Piso";
+import { ErrorPagina, NoEncontrada } from "./components/ErrorPagina";
 import { AulaDetalle } from "./components/AulaDetalle";
 import { Alertas } from "./components/Alertas";
 import { Reportes } from "./components/Reportes";
@@ -12,6 +13,7 @@ export const router = createBrowserRouter([
   {
     path: "/",
     Component: RootLayout,
+    ErrorBoundary: ErrorPagina,
     children: [
       { index: true, Component: Campus },
       { path: "bloque/:bloqueId", Component: Bloque },
@@ -20,6 +22,7 @@ export const router = createBrowserRouter([
       { path: "alertas", Component: Alertas },
       { path: "reportes", Component: Reportes },
       { path: "horarios", Component: Horarios },
+      { path: "*", Component: NoEncontrada },
     ],
   },
 ]);

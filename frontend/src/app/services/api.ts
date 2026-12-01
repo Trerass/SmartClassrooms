@@ -25,7 +25,12 @@ export type Paso = { herramienta: string; argumentos: unknown; resultado: unknow
 export type Respuesta = { respuesta: string; pasos: Paso[]; limite_alcanzado: boolean };
 
 async function get<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${apiUrl}/api${path}`, init);
+  let res: Response;
+  try {
+    res = await fetch(`${apiUrl}/api${path}`, init);
+  } catch {
+    throw new Error("No hay conexión con el servidor. Revisa tu red o que el backend esté corriendo.");
+  }
   if (!res.ok) {
     // El backend y el agente explican el error en { error } o { detail }; si no, un texto genérico.
     const body = await res.json().catch(() => ({}));
@@ -47,9 +52,10 @@ export const api = {
     get<Salon[]>(`/classrooms?building=${encodeURIComponent(bloque)}&floor=${piso}`)
 };
 
-/** Carga una vez por cada `key`; ignora respuestas viejas si el usuario ya navegó a otra vista. */
+/** Carga una vez por cada `key` (o al llamar `reload`); ignora respuestas viejas si el usuario ya navegó a otra vista. */
 export function useApi<T>(load: () => Promise<T>, key: string) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
+  const [intento, setIntento] = useState(0);
   useEffect(() => {
     let vigente = true;
     setState((s) => ({ data: s.data, loading: true })); // conserva lo anterior mientras recarga: sin parpadeo
@@ -59,8 +65,8 @@ export function useApi<T>(load: () => Promise<T>, key: string) {
     return () => {
       vigente = false;
     };
-  }, [key]);
-  return state;
+  }, [key, intento]);
+  return { ...state, reload: () => setIntento((n) => n + 1) };
 }
 
 /** Mismo criterio de color en campus, bloque, piso y salón. */

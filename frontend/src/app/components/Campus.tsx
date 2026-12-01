@@ -7,7 +7,7 @@ import { api, colorOcupacion, useApi } from "../services/api";
 import { cn } from "./ui/utils";
 
 export function Campus() {
-  const { data, loading, error } = useApi(api.bloques, "campus");
+  const { data, loading, error, reload } = useApi(api.bloques, "campus");
   const [buscar, setBuscar] = useState("");
   const navigate = useNavigate();
 
@@ -36,7 +36,7 @@ export function Campus() {
         </form>
       </div>
 
-      <Estado loading={loading} error={error} />
+      <Estado loading={loading} error={error} onRetry={reload} />
       {data && data.length === 0 && <p className="text-gray-500">No hay bloques registrados.</p>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">

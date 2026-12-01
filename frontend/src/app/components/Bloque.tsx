@@ -12,13 +12,13 @@ export function Bloque() {
   // Cada aviso en vivo vuelve a pedir el resumen: los % por piso se calculan en el backend.
   const [version, setVersion] = useState(0);
   const conectado = useBloqueEnVivo(bloqueId, () => setVersion((v) => v + 1));
-  const { data, error } = useApi(() => api.bloque(bloqueId), `${bloqueId}#${version}`);
+  const { data, error, reload } = useApi(() => api.bloque(bloqueId), `${bloqueId}#${version}`);
   const loading = !data && !error;
 
   return (
     <div className="space-y-6">
       <Migas items={[{ label: "Campus", to: "/" }, { label: data?.name ?? `Bloque ${bloqueId}` }]} />
-      <Estado loading={loading} error={error} />
+      <Estado loading={loading} error={error} onRetry={reload} />
       {data && (
         <>
           <div>

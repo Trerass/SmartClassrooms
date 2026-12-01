@@ -7,7 +7,7 @@ import { useBloqueEnVivo } from "../services/realtime";
 
 export function Piso() {
   const { bloqueId = "", piso = "" } = useParams();
-  const { data, loading, error } = useApi(() => api.salones(bloqueId, Number(piso)), `${bloqueId}/${piso}`);
+  const { data, loading, error, reload } = useApi(() => api.salones(bloqueId, Number(piso)), `${bloqueId}/${piso}`);
   // Lo que llega en vivo reemplaza la tarjeta del salón, sin volver a pedir el piso.
   const [vivos, setVivos] = useState<Record<string, Salon>>({});
   useEffect(() => {
@@ -30,7 +30,7 @@ export function Piso() {
         <h2 className="text-2xl font-bold text-gray-900">Bloque {bloqueId} · Piso {piso}</h2>
         <EnVivo conectado={conectado} />
       </div>
-      <Estado loading={loading} error={error} />
+      <Estado loading={loading} error={error} onRetry={reload} />
       {data && data.length === 0 && <p className="text-gray-500">No hay salones en este piso.</p>}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {data?.map((s) => <AulaCard key={s.classroomId} salon={vivos[s.classroomId] ?? s} />)}
