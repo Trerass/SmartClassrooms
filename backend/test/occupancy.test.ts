@@ -1,7 +1,7 @@
 // Reglas de ocupación: no necesitan base de datos.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { occupancyPct, summarize, summarizeBy, type ClassroomCount } from "../src/services/occupancy.js";
+import { classify, occupancyPct, summarize, summarizeBy, type ClassroomCount } from "../src/services/occupancy.js";
 
 const salon = (buildingId: string, floor: number, capacity: number, total: number | null): ClassroomCount => ({
   buildingId, floor, capacity, total
@@ -30,4 +30,15 @@ test("resumen por piso y por bloque", () => {
   const bloque38 = rows.filter((r) => r.buildingId === "38");
   assert.deepEqual(summarizeBy(bloque38, (r) => r.floor).map((g) => [g.key, g.occupancyPct]), [[1, 50], [2, 100]]);
   assert.deepEqual(summarizeBy(rows, (r) => r.buildingId).map((g) => [g.key, g.people, g.occupancyPct]), [["38", 90, 69.2], ["19", 0, 0]]);
+});
+
+test("las 4 situaciones de una franja, con o sin clase", () => {
+  const foto = (students: number, undetermined = 0) => ({ students, undetermined });
+  assert.equal(classify(true, foto(25)), "NORMAL");
+  assert.equal(classify(true, foto(0)), "MISSED_CLASS");
+  assert.equal(classify(false, foto(3)), "IRREGULAR_OCCUPANCY");
+  assert.equal(classify(false, foto(0, 1)), "IRREGULAR_OCCUPANCY");
+  assert.equal(classify(false, foto(0)), "NORMAL");
+  assert.equal(classify(true, null), "NO_DATA");
+  assert.equal(classify(false, null), "NO_DATA");
 });

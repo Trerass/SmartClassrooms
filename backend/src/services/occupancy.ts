@@ -30,6 +30,19 @@ export function summarize(rows: ClassroomCount[]): Summary {
   };
 }
 
+export type Situation = "NORMAL" | "MISSED_CLASS" | "IRREGULAR_OCCUPANCY" | "NO_DATA";
+
+/**
+ * Cruza la foto de una franja con el horario. Solo cuentan estudiantes e indeterminados:
+ * aseo o vigilancia dentro de un salón no prueban que haya clase ni son uso indebido.
+ */
+export function classify(hasClass: boolean, reading: { students: number; undetermined: number } | null): Situation {
+  if (!reading) return "NO_DATA";
+  const people = reading.students + reading.undetermined > 0;
+  if (hasClass) return people ? "NORMAL" : "MISSED_CLASS";
+  return people ? "IRREGULAR_OCCUPANCY" : "NORMAL";
+}
+
 /** Un resumen por cada valor de la llave (bloque o piso), en el orden en que aparecen. */
 export function summarizeBy<K extends string | number>(rows: ClassroomCount[], key: (r: ClassroomCount) => K) {
   const groups = new Map<K, ClassroomCount[]>();

@@ -15,8 +15,8 @@ Propuesta para pasar de un bloque de prueba a **40 bloques × 15 salones = 600 s
 
 **Conclusión:** lo que se satura es el modelo de visión, no la base de datos. Por eso:
 
-1. Se toma **una foto por clase**, al **tercio de la clase**, no cada 15 segundos.
-2. Cada salón tiene un **desfase fijo** de hasta ±5 minutos alrededor del tercio, para que las fotos no lleguen todas en el mismo segundo.
+1. Se toma **una foto por salón en cada franja de 90 minutos** (lunes a viernes, 6:00 a 21:00), haya clase o no, no cada 15 segundos.
+2. Cada salón tiene un **desfase fijo** de hasta ±7,5 minutos, para que las fotos de una franja se repartan en 15 minutos.
 3. Entre las cámaras y el modelo hay una **cola**: la cámara entrega la foto y se va, y varios **workers** la analizan a su ritmo.
 
 ## 2. Arquitectura
@@ -75,7 +75,7 @@ flowchart TB
         R4[Tarea programada<br/>node-cron]
     end
     subgraph Reglas["Capa de reglas: qué decide el sistema"]
-        S1[Programador de capturas<br/>tercio + desfase]
+        S1[Programador de capturas<br/>franja + desfase]
         S2[Ocupación y resúmenes<br/>por bloque y piso]
         S3[Alertas]
     end
@@ -95,7 +95,7 @@ flowchart TB
 | Módulo del backend | Capa de entrada | Capa de reglas | Capa de datos |
 |---|---|---|---|
 | Salones y bloques | `routes/buildings.ts`, `routes/classrooms.ts` | `services/occupancy.ts` | `repositories/classrooms.ts` |
-| Capturas | `routes/captures.ts`, `jobs/scheduler.ts` | `services/scheduler.ts` (tercio + desfase) | `repositories/readings.ts` |
+| Capturas | `routes/captures.ts`, `jobs/scheduler.ts` | `services/scheduler.ts` (franja + desfase) | `repositories/readings.ts` |
 | Alertas | `mqtt/client.ts`, `jobs/alerts.ts` | `services/alerts.ts` | `repositories/alerts.ts` |
 
 Los nombres de archivo son una propuesta; los que ya existen se conservan. **Regla de dependencia:** la entrada llama a las reglas y las reglas llaman a los datos, nunca al revés. Ninguna regla importa Express, MQTT ni Socket.IO.
@@ -125,25 +125,39 @@ Si el campus crece mucho más o la red se vuelve el problema, el siguiente paso 
 
 ## 3. Cuándo se toma la foto
 
-- La foto se toma en el minuto `inicio + duración / 3 + desfase(salón)`.
-- **Clase de 1,5 h:** a los 30 minutos. **Clase de 3 h:** a los 60 minutos.
-- **El desfase es fijo para cada salón:** se calcula del id del salón (`hash(id) % 600 − 300` segundos), así que cada salón dispara siempre en el mismo minuto y la carga es predecible.
-- **Por qué el tercio:** los que llegan tarde ya entraron y casi nadie se ha ido.
+- **Una foto por salón en cada franja, haya clase o no.** Así se sabe también si hay gente cuando no hay clase.
+- **Franjas fijas de 90 minutos, solo de lunes a viernes,** desde las 6:00 hasta las 21:00: 6:00, 7:30, 9:00, 10:30, 12:00, 13:30, 15:00, 16:30, 18:00 y 19:30. Son **10 franjas al día**. Después de las 21:00 y los fines de semana no se toman fotos. *(La hora de inicio debe coincidir con el horario real que cargue el seed, T07.)*
+- **Momento de la foto:** `inicio de la franja + 30 min + desfase(salón)`. Los 30 minutos son el tercio de una clase de 1,5 h. Una clase de 3 h ocupa dos franjas y tiene dos fotos (minutos 30 y 120), lo que además muestra si la gente se fue antes.
+- **El desfase es fijo para cada salón:** `hash(id) % 900 − 450` segundos, es decir ±7,5 min. Las fotos de una franja se reparten en una **ventana de 15 minutos**, como se maneja hoy el sistema, y cada salón dispara siempre en el mismo minuto.
+- **Por qué hacia el tercio:** los que llegan tarde ya entraron y casi nadie se ha ido.
 
 ```mermaid
 gantt
-    title Clases que empiezan a las 7:00
+    title Franja de las 7:30
     dateFormat HH:mm
     axisFormat %H:%M
-    section Clase de 1,5 h
-    Clase                       :a1, 07:00, 90m
-    Fotos (tercio ± 5 min)      :crit, f1, 07:25, 10m
-    section Clase de 3 h
-    Clase                       :b1, 07:00, 180m
-    Fotos (tercio ± 5 min)      :crit, f2, 07:55, 10m
+    section Todos los salones
+    Franja                         :a1, 07:30, 90m
+    Fotos (min 30 ± 7,5)           :crit, f1, 07:52, 15m
 ```
 
-En el peor caso, los 600 salones empiezan a la misma hora con clases de igual duración. Las 600 fotos llegan repartidas en 10 minutos, alrededor de **1 por segundo**. Con ~2,3 s por foto, hacen falta **unos 3 workers** para no acumular retraso. Si un día la cola crece igual, el retraso máximo con 3 workers es de unos 8 minutos, aceptable para una clase de 90 minutos.
+**Qué se hace con cada foto** (`classify` en `backend/src/services/occupancy.ts`). Solo cuentan estudiantes e indeterminados: una persona de aseo o vigilancia no prueba que haya clase ni es uso indebido.
+
+| | Hay gente | No hay nadie |
+|---|---|---|
+| **Hay clase** | Normal | Alerta `MISSED_CLASS` (clase no dictada) |
+| **No hay clase** | Alerta `IRREGULAR_OCCUPANCY` (uso fuera de horario) | Normal |
+| **No llegó foto** | "Sin datos" y alerta de mantenimiento; nunca cuenta como vacío | |
+
+**Carga:** en cada franja llegan las 600 fotos repartidas en 15 minutos, unas **0,7 por segundo**. Con ~2,3 s por foto, **3 workers** procesan ~1,3 por segundo, así que la cola se vacía antes de que termine la ventana. En el día son 10 × 600 = **6.000 fotos**, y cada una deja solo una fila de números.
+
+**Por qué no se satura:**
+- El programador revisa cada minuto y solo envía el comando a los salones a los que les toca ese minuto (unos 40), nunca a los 600 juntos.
+- El backend no analiza la foto: la deja en la cola de Redis y responde enseguida (202).
+- La cámara reintenta 3 veces si no hay respuesta, esperando cada vez más tiempo más unos segundos al azar, para que no reintenten todas a la vez.
+- Un reintento de la misma franja reemplaza el conteo por la clave `(salón, franja)` y no lo duplica.
+- Si la cola pasa de 300 fotos, se genera una alerta: faltan workers.
+- Una cámara que no está asignada a un salón se registra como viva, pero su foto no entra a la cola.
 
 ## 4. Componentes
 
@@ -186,7 +200,7 @@ flowchart LR
 | Pieza | Qué hace | Ya existe en |
 |---|---|---|
 | ESP32-CAM | Toma la foto **solo cuando recibe el comando** y la sube | `esp32-firmware/` (hoy envía cada 15 s: cambiar) |
-| Programador | Cada minuto mira el horario y manda el comando a los salones que llegan a su tercio | `backend/src/jobs/` (ya usa node-cron) |
+| Programador | Cada minuto mira el horario y manda el comando a los salones a los que les toca ese minuto de su franja (todos, con o sin clase) | `backend/src/jobs/` (ya usa node-cron) |
 | `POST /capturas` | Recibe la foto, la mete en la cola y responde 202 de inmediato | Nuevo |
 | Cola (Redis) | Guarda las fotos pendientes; si llegan muchas, esperan su turno | Nuevo (un contenedor más en `docker-compose.yml`) |
 | Workers de visión | Sacan fotos de la cola, cuentan por rol, guardan el conteo y borran la foto | Modelo de `SmartClassrooms-Roles/vision-service` |
@@ -222,7 +236,7 @@ sequenceDiagram
 ```
 
 - **Reintentos sin contar doble:** si la cámara reenvía la misma foto, el conteo se reemplaza gracias a la clave única `(aulaId, franja)`.
-- **Si una cámara no responde:** el programador marca la franja como "sin datos" a los 15 minutos y genera una alerta de mantenimiento.
+- **Si una cámara no responde:** el programador marca la franja como "sin datos" al cerrar la ventana de 15 minutos y genera una alerta de mantenimiento.
 
 ## 6. Cambios en la base de datos
 
@@ -301,9 +315,9 @@ Primero, **juntos (medio día):** acordar los JSON de las rutas de la sección 7
 | 2 | Rutas `GET /buildings`, `/buildings/:id`, `/classrooms?building=&floor=` | Vista de campus: cuadrícula de 40 bloques, colores y buscador |
 | 3 | Redis en `docker-compose.yml`, `POST /capturas` y la cola | Vista de piso y salón, reutilizando `AulaCard` y `AulaDetalle` |
 | 4 | Workers con el modelo de roles, guardando en PostgreSQL | Tiempo real por bloque con Socket.IO |
-| 5 | Programador: tercio + desfase y comando MQTT de captura | Firmware ESP32: tomar la foto solo al recibir el comando |
+| 5 | Programador: franja + desfase y comando MQTT de captura | Firmware ESP32: tomar la foto solo al recibir el comando |
 | 6 | Herramientas del agente sobre la base de datos | Panel del asistente en el dashboard |
-| 7 | **Juntos:** prueba de carga con 600 fotos simuladas en 10 minutos; medir el retraso de la cola y ajustar el número de workers | |
+| 7 | **Juntos:** prueba de carga con 600 fotos simuladas en 15 minutos; medir el retraso de la cola y ajustar el número de workers | |
 
 **Cómo se reparte:** A es dueño de `backend/` y `vision-service/`, y B de `frontend/` y `esp32-firmware/`. Así nunca tocan los mismos archivos. Los cambios al contrato se acuerdan entre los dos antes de tocar código.
 
@@ -311,4 +325,3 @@ Primero, **juntos (medio día):** acordar los JSON de las rutas de la sección 7
 
 - **Dónde corren los workers:** un servidor con GPU haría que cada foto tarde mucho menos que 2,3 s. Hay que medirlo antes de comprar o reservar algo.
 - **Alternativa en el borde:** un equipo pequeño por bloque (40 en total) analiza las fotos y envía solo el conteo. Así nada se satura en el centro y las fotos nunca salen del bloque, pero son 40 equipos que mantener.
-- **Una o dos fotos por clase:** con una segunda foto a los dos tercios se detecta si la gente se fue. Duplica la carga, pero sigue lejos del límite con la cola.
