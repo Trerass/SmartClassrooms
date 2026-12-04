@@ -62,4 +62,7 @@ Si el retraso máximo se acerca a 10 min, suba los workers (`docker compose up -
 
 | Fecha | Servidor | CPU / GPU | Segundos por foto |
 |---|---|---|---|
-| 2026-12-04 | PC de Cristian, no el servidor real | i5-13420H, CPU | 2,0-2,3 |
+| 2026-12-04 | PC de Cristian, no el servidor real | i5-13420H, CPU | 2,0-2,3 (solo foto entera) |
+| 2026-12-04 | PC de Cristian, no el servidor real | i5-13420H, CPU | 6,7 con `MOSAICO=1`, foto de 1448×1086 |
+
+Con mosaicos, 600 fotos × 6,7 s / 600 s de ventana ≈ 7 workers en CPU para no pasar de 10 min (R09). La prueba T38 de arriba se hizo sin mosaicos: hay que repetirla en T39.

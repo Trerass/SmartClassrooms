@@ -23,6 +23,7 @@ import argparse
 import hashlib
 import io
 import json
+import math
 import os
 import random
 import shutil
@@ -581,9 +582,52 @@ def _font(size: int):
         return ImageFont.load_default()
 
 
+def ventanas_mosaico(W: int, H: int, lado: int = 480, solape: float = 0.3) -> list[tuple[int, int, int, int]]:
+    """Mosaicos de ~lado px que se solapan y cubren la foto. Una foto pequeña no se corta (lista vacía)."""
+    nx = max(1, math.ceil((W - lado * solape) / (lado * (1 - solape))))
+    ny = max(1, math.ceil((H - lado * solape) / (lado * (1 - solape))))
+    if nx * ny == 1:
+        return []
+    tw, th = W / (nx - (nx - 1) * solape), H / (ny - (ny - 1) * solape)
+    return [(int(j * tw * (1 - solape)), int(i * th * (1 - solape)),
+             min(W, int(j * tw * (1 - solape) + tw)), min(H, int(i * th * (1 - solape) + th)))
+            for i in range(ny) for j in range(nx)]
+
+
+def cortada_por_el_mosaico(box, ventana, W: int, H: int, margen: float = 4) -> bool:
+    """Una persona que toca un borde interior del mosaico está partida: la cuenta otro mosaico o la foto entera."""
+    x0, y0, x1, y1 = ventana
+    bx0, by0, bx1, by1 = box  # relativo al mosaico
+    return ((x0 > 0 and bx0 <= margen) or (y0 > 0 and by0 <= margen) or
+            (x1 < W and bx1 >= x1 - x0 - margen) or (y1 < H and by1 >= y1 - y0 - margen))
+
+
+def personas_en_mosaicos(yolo, img: Image.Image, conf: float, imgsz: int = 640):
+    """Cajas y confianzas de las personas vistas en los mosaicos, en coordenadas de la foto."""
+    W, H = img.size
+    cajas, confs = [], []
+    for v in ventanas_mosaico(W, H):
+        res = yolo.predict(img.crop(v), classes=[PERSON_CLASS], conf=conf, imgsz=imgsz, verbose=False)[0]
+        for b, c in zip(res.boxes.xyxy.cpu().numpy(), res.boxes.conf.cpu().numpy()):
+            if not cortada_por_el_mosaico(b, v, W, H):
+                cajas.append([b[0] + v[0], b[1] + v[1], b[2] + v[0], b[3] + v[1]])
+                confs.append(float(c))
+    return np.array(cajas, dtype="float32").reshape(-1, 4), np.array(confs, dtype="float32")
+
+
+def unir_detecciones(boxes, confs, iou: float = 0.45) -> list[int]:
+    """NMS: de las cajas que se solapan más de 'iou' (la misma persona vista dos veces) queda la más segura."""
+    import torch
+    import torchvision
+
+    if len(boxes) == 0:
+        return []
+    return torchvision.ops.nms(torch.as_tensor(boxes), torch.as_tensor(confs), iou).tolist()
+
+
 # min_side es pequeño a propósito: en fotos de poca resolución las personas del fondo miden 20-40 px.
 def analizar_salon(fuente, yolo, model, class_names, conf_person=0.40, min_conf_role=0.60,
-                   min_side=16, show_objects=True, imgsz=960):
+                   min_side=16, show_objects=True, imgsz=960, mosaico=True):
     """Detecta personas, clasifica el rol de cada una y devuelve (imagen, detecciones, conteo)."""
     img = cargar_imagen(fuente)
     # A 640 px se pierden estudiantes del fondo y una persona con su balde cuenta doble;
@@ -591,6 +635,18 @@ def analizar_salon(fuente, yolo, model, class_names, conf_person=0.40, min_conf_
     res = yolo.predict(img, conf=conf_person, imgsz=imgsz, verbose=False)[0]
     boxes = res.boxes.xyxy.cpu().numpy()
     cls = res.boxes.cls.cpu().numpy().astype(int)
+
+    if mosaico:
+        # En un salón lleno visto desde atrás, los estudiantes del fondo miden pocos píxeles y YOLO
+        # los pierde en la foto entera (29 de ~70 en una foto real). Mirando además mosaicos de 480 px
+        # los ve más grandes; las personas repetidas entre la foto y los mosaicos se unen con NMS.
+        es_persona = cls == PERSON_CLASS
+        m_boxes, m_confs = personas_en_mosaicos(yolo, img, conf_person)
+        p_boxes = np.concatenate([boxes[es_persona], m_boxes])
+        p_confs = np.concatenate([res.boxes.conf.cpu().numpy()[es_persona], m_confs])
+        keep = unir_detecciones(p_boxes, p_confs)
+        boxes = np.concatenate([p_boxes[keep], boxes[~es_persona]])
+        cls = np.concatenate([np.full(len(keep), PERSON_CLASS), cls[~es_persona]]).astype(int)
 
     person_idx = [i for i, c in enumerate(cls)
                   if c == PERSON_CLASS and min(boxes[i][2] - boxes[i][0], boxes[i][3] - boxes[i][1]) >= min_side]

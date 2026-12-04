@@ -62,3 +62,17 @@ with tempfile.TemporaryDirectory() as d:
     assert not (P["split"] / "test" / "estudiante" / en_test[0]).exists()
 
 print("OK")
+
+# Mosaicos: una foto pequeña no se corta; una grande queda cubierta entera, con solape.
+assert rs.ventanas_mosaico(400, 300) == []
+v = rs.ventanas_mosaico(1600, 1200)
+assert min(x0 for x0, _, _, _ in v) == 0 and max(x1 for _, _, x1, _ in v) == 1600
+assert min(y0 for _, y0, _, _ in v) == 0 and max(y1 for _, _, _, y1 in v) == 1200
+# Una persona partida por un borde interior se descarta; contra el borde de la foto, no.
+assert rs.cortada_por_el_mosaico([0, 50, 100, 200], (300, 0, 780, 480), 1600, 1200)
+assert not rs.cortada_por_el_mosaico([0, 50, 100, 200], (0, 0, 480, 480), 1600, 1200)
+assert not rs.cortada_por_el_mosaico([50, 50, 150, 200], (300, 300, 780, 780), 1600, 1200)
+# La misma persona vista en la foto y en un mosaico cuenta una vez; dos personas distintas, dos.
+assert rs.unir_detecciones(np.array([[0, 0, 100, 200], [5, 5, 102, 198], [300, 0, 400, 200]], "float32"),
+                           np.array([0.9, 0.8, 0.7], "float32")) == [0, 2]
+print("✓ mosaicos")

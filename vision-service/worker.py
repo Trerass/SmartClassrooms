@@ -123,7 +123,10 @@ def cargar_analizador():
 
     model = keras.saving.load_model(P["modelo"])
     class_names = json.loads(P["clases"].read_text(encoding="utf-8"))
-    return lambda foto: rs.analizar_salon(foto, yolo, model, class_names, show_objects=False)
+    # MOSAICO=0 vuelve a mirar solo la foto entera: unas 3 veces más rápido, pero pierde la mitad
+    # de los estudiantes del fondo en un salón lleno (ver docs/pruebas.md, T17 y T39).
+    mosaico = os.getenv("MOSAICO", "1") != "0"
+    return lambda foto: rs.analizar_salon(foto, yolo, model, class_names, show_objects=False, mosaico=mosaico)
 
 
 def main() -> None:
