@@ -638,7 +638,7 @@ def analizar_salon(fuente, yolo, model, class_names, conf_person=0.40, min_conf_
 
     if mosaico:
         # En un salón lleno visto desde atrás, los estudiantes del fondo miden pocos píxeles y YOLO
-        # los pierde en la foto entera (29 de ~70 en una foto real). Mirando además mosaicos de 480 px
+        # los pierde en la foto entera (29 de 42-44 en una foto real). Mirando además mosaicos de 480 px
         # los ve más grandes; las personas repetidas entre la foto y los mosaicos se unen con NMS.
         es_persona = cls == PERSON_CLASS
         m_boxes, m_confs = personas_en_mosaicos(yolo, img, conf_person)

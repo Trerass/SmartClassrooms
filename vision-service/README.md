@@ -46,7 +46,7 @@ Copy-Item .env.example .env      # REDIS_URL, DATABASE_URL, MQTT_HOST
 
 Variables: `REDIS_URL`, `DATABASE_URL` (la misma del backend; se quita `?schema=public`), `MQTT_HOST`, `MQTT_PORT`, `WORKER_ID` (por defecto el nombre del equipo), `YOLO_PESOS` (por defecto `yolov8m.pt`, se descarga la primera vez), `MOSAICO` (por defecto `1`).
 
-**Mosaicos.** En un salón lleno visto desde atrás, los estudiantes del fondo miden pocos píxeles y YOLO los pierde en la foto entera: en una foto de ~70 personas contaba 29. Con `MOSAICO=1` el worker mira también la foto cortada en mosaicos de 480 px que se solapan, descarta las personas partidas por el corte y une las repetidas (NMS). En esa foto cuenta 43, y en `fotos_prueba/` no inventa a nadie. Cuesta unas 3 veces más tiempo por foto (6,7 s contra 2 s en CPU), así que hay que dimensionar los workers con este valor (T39).
+**Mosaicos.** En un salón lleno visto desde atrás, los estudiantes del fondo miden pocos píxeles y YOLO los pierde en la foto entera: en una foto con 42-44 personas reconocibles contaba 29. Con `MOSAICO=1` el worker mira también la foto cortada en mosaicos de 480 px que se solapan, descarta las personas partidas por el corte y une las repetidas (NMS). En esa foto cuenta 43, y en `fotos_prueba/` no inventa a nadie. Cuesta unas 3 veces más tiempo por foto (6,7 s contra 2 s en CPU), así que hay que dimensionar los workers con este valor (T39).
 
 ### Cuántos workers
 
