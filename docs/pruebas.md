@@ -22,7 +22,7 @@ El simulador usa el entorno de `vision-service` (`.\vision-service\.venv\Scripts
 
 | Fecha | Cámara (real/simulador) | Resultado |
 |---|---|---|
-| 2026-12-04 | Simulador, bloque 38 | ✅ Orden → 202 en 14 ms → worker: 9 personas (8 estudiantes, 1 sin determinar) en 2,0 s → 1 fila en la base → foto borrada de la cola → aviso `occupancy:updated` al bloque 38 en vivo 3 s después de la orden | | |
+| 2026-12-04 | Simulador, bloque 38 | ✅ Orden → 202 en 14 ms → worker: 9 personas (8 estudiantes, 1 sin determinar) en 2,0 s → 1 fila en la base → foto borrada de la cola → aviso `occupancy:updated` al bloque 38 en vivo 3 s después de la orden |
 
 ## T38 · Carga con 600 salones (R05, R08, R09, R12)
 
@@ -62,4 +62,4 @@ Si el retraso máximo se acerca a 10 min, suba los workers (`docker compose up -
 
 | Fecha | Servidor | CPU / GPU | Segundos por foto |
 |---|---|---|---|
-| 2026-12-04 | PC de Cristian, no el servidor real | i5-13420H, CPU | 2,0-2,3 | | | |
+| 2026-12-04 | PC de Cristian, no el servidor real | i5-13420H, CPU | 2,0-2,3 |
