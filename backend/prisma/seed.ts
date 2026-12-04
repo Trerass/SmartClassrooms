@@ -13,6 +13,16 @@ const PISOS = 3;
 const SALONES_POR_PISO = 5;
 const CAPACIDADES = [25, 30, 35, 40, 45, 50];
 
+/** Los salones del prototipo (bloque 38) conservan su nombre y capacidad reales. */
+const ORIGINALES: Record<string, { name: string; capacity: number }> = {
+  "38-101": { name: "Aula 38-101", capacity: 40 },
+  "38-102": { name: "Aula 38-102", capacity: 35 },
+  "38-201": { name: "Aula 38-201", capacity: 45 },
+  "38-202": { name: "Aula 38-202", capacity: 50 },
+  "38-301": { name: "Aula 38-301", capacity: 30 },
+  "38-302": { name: "Laboratorio 38-302", capacity: 25 }
+};
+
 /** Salones del campus: "38-101" es el bloque 38, piso 1, salón 01. */
 function salonesDelCampus() {
   const salones: { id: string; name: string; buildingId: string; floor: number; capacity: number }[] = [];
@@ -27,7 +37,8 @@ function salonesDelCampus() {
           name: `${laboratorio ? "Laboratorio" : "Aula"} ${id}`,
           buildingId: String(b),
           floor: piso,
-          capacity: laboratorio ? 25 : CAPACIDADES[(b * 7 + piso * 3 + n) % CAPACIDADES.length]
+          capacity: laboratorio ? 25 : CAPACIDADES[(b * 7 + piso * 3 + n) % CAPACIDADES.length],
+          ...ORIGINALES[id]
         });
       }
   return salones;

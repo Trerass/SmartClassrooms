@@ -138,7 +138,8 @@ def main() -> None:
     consumidor = os.getenv("WORKER_ID") or socket.gethostname()
 
     analizar = cargar_analizador()
-    r = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"))
+    # El socket debe esperar más que el bloqueo de XREADGROUP (5 s); redis-py 8 corta a los 5 s por defecto.
+    r = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), socket_timeout=30)
     asegurar_grupo(r)
     conn = db.conectar()
 
@@ -156,7 +157,7 @@ def main() -> None:
             msg = siguiente(r, consumidor)
             if msg:
                 procesar(r, msg[0], msg[1], analizar, lambda l: db.guardar_conteo(conn, l), avisar)
-        except redis.ConnectionError:
+        except (redis.ConnectionError, redis.TimeoutError):
             log.exception("Redis no responde; reintento en 5 s")
             time.sleep(5)
         except Exception:

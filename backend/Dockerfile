@@ -26,5 +26,7 @@ COPY --from=build /app/backend/dist ./backend/dist
 COPY --from=build /app/backend/prisma ./backend/prisma
 COPY backend/docker-entrypoint.sh ./backend/docker-entrypoint.sh
 WORKDIR /app/backend
+# node_modules viene de 'deps', antes del generate: sin esto @prisma/client queda sin el cliente (ni los enums).
+RUN pnpm exec prisma generate
 EXPOSE 4000
 CMD ["sh", "docker-entrypoint.sh"]

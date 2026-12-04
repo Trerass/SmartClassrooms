@@ -10,3 +10,6 @@ vision-service/.venv
 **/__pycache__
 **/*.pyc
 *.log
+vision-service/data_roles
+vision-service/*.pt
+vision-service/fotos_prueba

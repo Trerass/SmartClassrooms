@@ -182,20 +182,24 @@ def verificar(args, slot: str, enviados: list[str]) -> None:
 
 
 def main() -> None:
+    # Opciones comunes en cada comando ("escuchar --bloques 38 ..."): --bloques acepta varios valores y,
+    # puesta antes del comando, se tragaría su nombre.
+    comun = argparse.ArgumentParser(add_help=False)
+    comun.add_argument("--backend", default="http://localhost:4000")
+    comun.add_argument("--carpeta-fotos", type=Path, default=RAIZ / "vision-service" / "fotos_prueba")
+    comun.add_argument("--bloques", nargs="+", help="Solo estos bloques (por defecto, todos)")
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--backend", default="http://localhost:4000")
-    ap.add_argument("--carpeta-fotos", type=Path, default=RAIZ / "vision-service" / "fotos_prueba")
-    ap.add_argument("--bloques", nargs="*", help="Solo estos bloques (por defecto, todos)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    e = sub.add_parser("escuchar", help="Responder a las órdenes 'capturar' por MQTT")
+    e = sub.add_parser("escuchar", parents=[comun], help="Responder a las órdenes 'capturar' por MQTT")
     e.add_argument("--mqtt-host", default="localhost")
     e.add_argument("--mqtt-port", type=int, default=1883)
     e.add_argument("--apagadas", nargs="*", help="Salones cuya cámara no responde (para probar la alerta)")
     e.add_argument("--retraso", type=float, default=3.0, help="Segundos máximos al azar antes de subir la foto")
     e.set_defaults(func=cmd_escuchar)
 
-    c = sub.add_parser("carga", help="Prueba de carga: N fotos en M minutos")
+    c = sub.add_parser("carga", parents=[comun], help="Prueba de carga: N fotos en M minutos")
     c.add_argument("--fotos", type=int, default=600)
     c.add_argument("--minutos", type=float, default=10)
     c.add_argument("--slot", help="Franja de la prueba (por defecto, la hora actual: no pisa conteos reales)")
