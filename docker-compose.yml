@@ -56,6 +56,8 @@ services:
       MQTT_URL: mqtt://mosquitto:1883
       MQTT_TOPIC_DETECTIONS: campus/eafit/aulas/+/detections
       MQTT_TOPIC_HEALTH: campus/eafit/aulas/+/health
+      MQTT_TOPIC_COUNTS: campus/eafit/aulas/+/conteo
+      REDIS_URL: redis://redis:6379
       FRONTEND_ORIGIN: http://localhost:5173
       SKIP_PRISMA: "true"
       # El agente (vision-service/agente_api.py) corre en el equipo, fuera de Docker.
@@ -66,6 +68,29 @@ services:
       - "4000:4000"
     depends_on:
       postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Workers de visión (T15, T16): cada foto de la cola la toma uno solo; si uno se cae, otro la reclama.
+  # Cambiar el número: docker compose up -d --scale worker=N (el valor medido va en docs/pruebas.md).
+  worker:
+    build:
+      context: ./vision-service
+    environment:
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/smart_campus
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+    deploy:
+      replicas: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
       mosquitto:
         condition: service_started

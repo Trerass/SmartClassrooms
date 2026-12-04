@@ -1,0 +1,8 @@
+.venv
+.env
+__pycache__
+*.pyc
+data_roles/*
+!data_roles/modelo
+data_roles/modelo/*.h5
+fotos_prueba
