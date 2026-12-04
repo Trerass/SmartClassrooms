@@ -9,3 +9,14 @@ __pycache__
 uploads
 frames
 *.log
+
+# Visión: solo se suben el modelo entrenado y la lista solo_train.txt; las fotos y recortes se quedan en el equipo.
+*.pt
+vision-service/data_roles/*
+!vision-service/data_roles/modelo
+!vision-service/data_roles/solo_train.txt
+vision-service/data_roles/modelo/pesos_base_congelada.weights.h5
+# Firmware: credenciales de cada cámara.
+esp32-firmware/**/secrets.h
+# Horario real de EAFIT (puede traer nombres de profesores): se carga con importar-horario, no se sube.
+backend/prisma/horario.csv

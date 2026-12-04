@@ -1,24 +1,33 @@
 import cron from "node-cron";
 import { createMaintenanceAlerts, resolveMaintenanceAlerts } from "../repositories/alerts.js";
-import { latestByClassroom } from "../repositories/readings.js";
+import { listClassroomIds, readingsForCaptures } from "../repositories/captures.js";
+import { pendingPhotos } from "../queue/fotos.js";
+import { expiredCaptures } from "../services/scheduler.js";
+import { missingPhotos, noPhotoMessage, queueBacklogged, QUEUE_BACKLOG_LIMIT } from "../services/alerts.js";
 
+/**
+ * T14: cada minuto revisa los salones cuya foto de la franja ya debía haber llegado (orden + 15 min).
+ * Sin foto, la franja queda "sin datos" (no hay fila de conteo) y se abre una alerta de mantenimiento;
+ * cuando la foto llega, la alerta se cierra.
+ */
 export function scheduleAlertJobs() {
-  cron.schedule("*/5 * * * *", async () => {
+  cron.schedule("* * * * *", async () => {
     try {
-      const latest = await latestByClassroom();
-      // shortcut: alerta a los 30 min sin lectura, pensada para cámaras que envían cada 15 s;
-      // con una foto por clase hay que reemplazarla por la alerta de la T14 (salón sin foto en su franja).
-      const minutos = (c: (typeof latest)[number]) => (Date.now() - c.detectedAt!.getTime()) / 60000;
-      const conLectura = latest.filter((c) => c.detectedAt);
-      await resolveMaintenanceAlerts(conLectura.filter((c) => minutos(c) < 30).map((c) => c.classroomId));
-      await createMaintenanceAlerts(
-        conLectura
-          .filter((c) => minutos(c) >= 30)
-          .map((c) => ({ classroomId: c.classroomId, message: `El aula ${c.name} no reporta lecturas hace mas de 30 minutos.` }))
-      );
+      const expired = expiredCaptures(await listClassroomIds(), new Date());
+      const { missing, arrived } = missingPhotos(expired, await readingsForCaptures(expired));
+      await resolveMaintenanceAlerts(arrived.map((c) => c.classroomId));
+      await createMaintenanceAlerts(missing.map((c) => ({ classroomId: c.classroomId, message: noPhotoMessage(c) })));
     } catch (error) {
       // node-cron se traga el error: sin esto, si la base se cae nadie se entera.
       console.error("Falló el job de alertas", error);
+    }
+
+    try {
+      const pending = await pendingPhotos();
+      if (queueBacklogged(pending))
+        console.warn(`Cola de fotos con ${pending} pendientes (límite ${QUEUE_BACKLOG_LIMIT}): faltan workers de visión`);
+    } catch (error) {
+      console.error("No se pudo revisar la cola de fotos (¿Redis caído?)", error);
     }
   });
 }

@@ -16,7 +16,7 @@ Propuesta para pasar de un bloque de prueba a **40 bloques × 15 salones = 600 s
 **Conclusión:** lo que se satura es el modelo de visión, no la base de datos. Por eso:
 
 1. Se toma **una foto por salón en cada franja de 90 minutos** (lunes a viernes, 6:00 a 21:00), haya clase o no, no cada 15 segundos.
-2. Cada salón tiene un **desfase fijo** de hasta ±7,5 minutos, para que las fotos de una franja se repartan en 15 minutos.
+2. Cada salón tiene un **desfase fijo** de hasta ±5 minutos, para que las fotos de una franja se repartan en 10 minutos.
 3. Entre las cámaras y el modelo hay una **cola**: la cámara entrega la foto y se va, y varios **workers** la analizan a su ritmo.
 
 ## 2. Arquitectura
@@ -128,7 +128,7 @@ Si el campus crece mucho más o la red se vuelve el problema, el siguiente paso 
 - **Una foto por salón en cada franja, haya clase o no.** Así se sabe también si hay gente cuando no hay clase.
 - **Franjas fijas de 90 minutos, solo de lunes a viernes,** desde las 6:00 hasta las 21:00: 6:00, 7:30, 9:00, 10:30, 12:00, 13:30, 15:00, 16:30, 18:00 y 19:30. Son **10 franjas al día**. Después de las 21:00 y los fines de semana no se toman fotos. *(La hora de inicio debe coincidir con el horario real que cargue el seed, T07.)*
 - **Momento de la foto:** `inicio de la franja + 30 min + desfase(salón)`. Los 30 minutos son el tercio de una clase de 1,5 h. Una clase de 3 h ocupa dos franjas y tiene dos fotos (minutos 30 y 120), lo que además muestra si la gente se fue antes.
-- **El desfase es fijo para cada salón:** `hash(id) % 900 − 450` segundos, es decir ±7,5 min. Las fotos de una franja se reparten en una **ventana de 15 minutos**, como se maneja hoy el sistema, y cada salón dispara siempre en el mismo minuto.
+- **El desfase es fijo para cada salón:** `fnv1a(id) % 601 − 300` segundos, es decir ±5 min (`backend/src/services/scheduler.ts`). Las fotos de una franja se reparten en una **ventana de 10 minutos** y cada salón dispara siempre en el mismo minuto.
 - **Por qué hacia el tercio:** los que llegan tarde ya entraron y casi nadie se ha ido.
 
 ```mermaid
@@ -138,7 +138,7 @@ gantt
     axisFormat %H:%M
     section Todos los salones
     Franja                         :a1, 07:30, 90m
-    Fotos (min 30 ± 7,5)           :crit, f1, 07:52, 15m
+    Fotos (min 30 ± 5)             :crit, f1, 07:55, 10m
 ```
 
 **Qué se hace con cada foto** (`classify` en `backend/src/services/occupancy.ts`). Solo cuentan estudiantes e indeterminados: una persona de aseo o vigilancia no prueba que haya clase ni es uso indebido.
@@ -149,7 +149,7 @@ gantt
 | **No hay clase** | Alerta `IRREGULAR_OCCUPANCY` (uso fuera de horario) | Normal |
 | **No llegó foto** | "Sin datos" y alerta de mantenimiento; nunca cuenta como vacío | |
 
-**Carga:** en cada franja llegan las 600 fotos repartidas en 15 minutos, unas **0,7 por segundo**. Con ~2,3 s por foto, **3 workers** procesan ~1,3 por segundo, así que la cola se vacía antes de que termine la ventana. En el día son 10 × 600 = **6.000 fotos**, y cada una deja solo una fila de números.
+**Carga:** en cada franja llegan las 600 fotos repartidas en 10 minutos, unas **1 por segundo**. Con ~2,3 s por foto, **3 workers** procesan ~1,3 por segundo, así que la cola se vacía antes de que termine la ventana. En el día son 10 × 600 = **6.000 fotos**, y cada una deja solo una fila de números.
 
 **Por qué no se satura:**
 - El programador revisa cada minuto y solo envía el comando a los salones a los que les toca ese minuto (unos 40), nunca a los 600 juntos.
@@ -236,7 +236,7 @@ sequenceDiagram
 ```
 
 - **Reintentos sin contar doble:** si la cámara reenvía la misma foto, el conteo se reemplaza gracias a la clave única `(aulaId, franja)`.
-- **Si una cámara no responde:** el programador marca la franja como "sin datos" al cerrar la ventana de 15 minutos y genera una alerta de mantenimiento.
+- **Si una cámara no responde:** a los 15 minutos de su orden la franja queda "sin datos" (no hay fila de conteo) y se genera una alerta de mantenimiento, que se cierra sola cuando el salón vuelve a enviar foto.
 
 ## 6. Cambios en la base de datos
 
@@ -317,7 +317,7 @@ Primero, **juntos (medio día):** acordar los JSON de las rutas de la sección 7
 | 4 | Workers con el modelo de roles, guardando en PostgreSQL | Tiempo real por bloque con Socket.IO |
 | 5 | Programador: franja + desfase y comando MQTT de captura | Firmware ESP32: tomar la foto solo al recibir el comando |
 | 6 | Herramientas del agente sobre la base de datos | Panel del asistente en el dashboard |
-| 7 | **Juntos:** prueba de carga con 600 fotos simuladas en 15 minutos; medir el retraso de la cola y ajustar el número de workers | |
+| 7 | **Juntos:** prueba de carga con 600 fotos simuladas en 10 minutos; medir el retraso de la cola y ajustar el número de workers | |
 
 **Cómo se reparte:** A es dueño de `backend/` y `vision-service/`, y B de `frontend/` y `esp32-firmware/`. Así nunca tocan los mismos archivos. Los cambios al contrato se acuerdan entre los dos antes de tocar código.
 

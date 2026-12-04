@@ -33,6 +33,21 @@ export type Clase = {
   expectedStudents: number;
 };
 
+/** Un conteo guardado (GET /classrooms/:id/readings), del más nuevo al más viejo. */
+export type Lectura = {
+  id: string;
+  classroomId: string;
+  slot: string | null; // franja "2026-12-01T07:30"; null en lecturas viejas sin franja
+  peopleCount: number;
+  students: number;
+  cleaning: number;
+  security: number;
+  undetermined: number;
+  detectedAt: string;
+};
+
+export type Alerta = { id: string; type: string; message: string; priority: string; createdAt: string };
+
 export type Paso ={ herramienta: string; argumentos: unknown; resultado: unknown };
 export type Respuesta = { respuesta: string; pasos: Paso[]; limite_alcanzado: boolean };
 
@@ -60,7 +75,8 @@ export const api = {
     }),
   horarios: (bloque: string, piso: number) =>
     get<Clase[]>(`/schedules?building=${encodeURIComponent(bloque)}&floor=${piso}`),
-  salon: (id: string) => get<Salon & { schedules: Clase[] }>(`/classrooms/${encodeURIComponent(id)}`),
+  salon: (id: string) => get<Salon & { schedules: Clase[]; alerts: Alerta[] }>(`/classrooms/${encodeURIComponent(id)}`),
+  lecturas: (id: string) => get<Lectura[]>(`/classrooms/${encodeURIComponent(id)}/readings`),
   bloques: () => get<Bloque[]>("/buildings"),
   bloque: (id: string) => get<BloqueDetalle>(`/buildings/${encodeURIComponent(id)}`),
   salones: (bloque: string, piso: number) =>

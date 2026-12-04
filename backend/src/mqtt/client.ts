@@ -16,15 +16,32 @@ const detectionSchema = z.object({
   timestamp: z.string().datetime().optional()
 });
 
+/** Aviso del worker de visión: el conteo ya está guardado en PostgreSQL (UPSERT por salón y franja). */
+const countSchema = z.object({
+  aulaId: z.string(),
+  slot: z.string(),
+  total: z.number().int().min(0)
+});
+
+export const captureTopic = (aulaId: string) => `campus/eafit/aulas/${aulaId}/capturar`;
+
 export function connectMqtt(io: Server) {
   const client = mqtt.connect(env.MQTT_URL);
 
   client.on("connect", () => {
-    client.subscribe([env.MQTT_TOPIC_DETECTIONS, env.MQTT_TOPIC_HEALTH]);
+    client.subscribe([env.MQTT_TOPIC_DETECTIONS, env.MQTT_TOPIC_HEALTH, env.MQTT_TOPIC_COUNTS]);
     console.log(`MQTT conectado en ${env.MQTT_URL}`);
   });
 
   client.on("message", async (topic, payload) => {
+    if (topic.endsWith("/conteo")) {
+      try {
+        await handleCount(io, payload.toString(), topic);
+      } catch (error) {
+        console.error(`Aviso de conteo inválido (${topic})`, error);
+      }
+      return;
+    }
     if (!topic.endsWith("/detections")) {
       io.emit("device:health", { topic, payload: payload.toString() });
       return;
@@ -66,10 +83,27 @@ export async function handleDetection(io: Server, payload: string, topic: string
   await notifyReading(io, parsed.aulaId).catch((e) => console.error("Lectura guardada, pero no se pudo avisar en vivo", e));
 }
 
-/** Explica por qué no se guardó una detección, para que el registro diga dónde buscar. */
+/**
+ * El worker ya guardó el conteo: solo falta avisar a quienes miran el bloque. No se guarda nada aquí,
+ * así un aviso repetido no cuenta doble.
+ */
+export async function handleCount(io: Server, payload: string, topic: string) {
+  const parsed = countSchema.parse(JSON.parse(payload));
+  const aulaDelTema = topic.split("/").at(-2);
+  if (aulaDelTema !== parsed.aulaId)
+    throw new DeteccionRechazada(`El salón del aviso (${parsed.aulaId}) no coincide con el del tema (${aulaDelTema})`);
+  await notifyReading(io, parsed.aulaId);
+}
+
+/** Ordena a la cámara del salón tomar la foto de la franja. QoS 1: el broker la reintenta si se pierde. */
+export function publishCapture(client: mqtt.MqttClient, capture: { classroomId: string; slot: string }) {
+  return client.publishAsync(captureTopic(capture.classroomId), JSON.stringify({ slot: capture.slot }), { qos: 1 });
+}
+
 /** Mensaje bien formado pero que no se debe guardar; su texto ya explica la causa. */
 export class DeteccionRechazada extends Error {}
 
+/** Explica por qué no se guardó una detección, para que el registro diga dónde buscar. */
 export function motivoError(error: unknown) {
   if (error instanceof DeteccionRechazada) return error.message;
   if (error instanceof SyntaxError || error instanceof z.ZodError) return "Mensaje MQTT inválido (no es JSON o le faltan campos)";

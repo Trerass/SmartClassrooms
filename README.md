@@ -7,13 +7,9 @@ Se esta escalando de un bloque de prueba (bloque 38) a **40 bloques x 15 salones
 El proyecto esta organizado como una arquitectura completa IoT + IA:
 
 ```text
-ESP32-CAM
-   -> Servicio Python de vision (YOLO/OpenCV)
-   -> MQTT Mosquitto
-   -> Backend Node.js + Express
-   -> PostgreSQL + Prisma
-   -> Socket.IO
-   -> Dashboard React
+Backend (programador, cada minuto) -> MQTT "capturar" -> ESP32-CAM de cada salon (1 foto por franja de 90 min)
+ESP32-CAM -> POST /api/capturas -> cola Redis -> workers de vision (YOLOv8m + clasificador de roles)
+Worker -> PostgreSQL (conteo por rol; la foto se borra) -> MQTT "conteo" -> Backend -> Socket.IO -> Dashboard React
 ```
 
 ## Requisitos
@@ -21,8 +17,8 @@ ESP32-CAM
 - Node.js 20 o superior.
 - pnpm 9 o superior.
 - Docker Desktop, para PostgreSQL, Mosquitto y Redis.
-- Python 3.10 o superior, para el servicio de vision.
-- Arduino IDE o PlatformIO, para cargar el firmware en ESP32-CAM.
+- Python 3.12, para el servicio de vision (TensorFlow aun no tiene version para 3.13+ en Windows).
+- Arduino IDE o arduino-cli, para cargar el firmware en ESP32-CAM.
 
 En Windows, si PowerShell bloquea `pnpm`, usa `pnpm.cmd`:
 
@@ -34,8 +30,9 @@ pnpm.cmd install
 
 - `frontend`: dashboard React + Vite + TypeScript basado en el borrador.
 - `backend`: API REST, Socket.IO, cliente MQTT, Prisma y tareas programadas.
-- `vision-service`: deteccion de personas con YOLO/OpenCV y publicacion MQTT, y el agente de preguntas (`agente.py`, `agente_api.py`).
-- `esp32-firmware`: firmware base para ESP32-CAM.
+- `vision-service`: workers que cuentan personas por rol (`worker.py`, `roles_salon.py`, modelo en `data_roles/modelo/`) y el agente de preguntas (`agente.py`, `agente_api.py`).
+- `tools/simulador_camaras.py`: imita a 1 o a 600 camaras, para la prueba extremo a extremo y la de carga.
+- `esp32-firmware`: firmware de la ESP32-CAM (toma la foto solo cuando el backend lo ordena).
 - `docs`: arquitectura, roadmap y decisiones tecnicas.
 - `_borrador_dashboard`: maqueta original recibida como referencia visual.
 - `infra`: configuracion local de Mosquitto.
@@ -194,44 +191,15 @@ Necesita `NVIDIA_API_KEY` en `vision-service/.env` (copia `vision-service/.env.e
 
 ## Servicio de vision
 
-Entra a `vision-service` y crea un entorno virtual:
-
-```bash
-cd vision-service
-python -m venv .venv
-```
-
-Activalo:
-
-```bash
-source .venv/bin/activate
-```
-
-En Windows PowerShell:
+Con `docker compose up -d --build` ya arrancan 3 workers de vision. Para correr uno fuera de Docker, entrenar o reentrenar el modelo, ver `vision-service/README.md`:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+cd vision-service
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env
+.\.venv\Scripts\python.exe worker.py
 ```
-
-Instala dependencias:
-
-```bash
-pip install -r requirements.txt
-```
-
-Copia variables:
-
-```bash
-cp .env.example .env
-```
-
-Ejecuta deteccion:
-
-```bash
-python detect_and_publish.py
-```
-
-El servicio procesa frames con YOLO y publica detecciones en MQTT usando el topico configurado en `.env`.
 
 ## Firmware ESP32-CAM
 
@@ -240,8 +208,8 @@ El firmware esta en `esp32-firmware/esp32_cam_sender`.
 Pasos generales:
 
 1. Copia `secrets.example.h` como `secrets.h`.
-2. Ajusta WiFi, endpoint del servicio de vision y aula.
-3. Abre `esp32_cam_sender.ino` en Arduino IDE o PlatformIO.
+2. Ajusta WiFi, IP del broker MQTT y del backend, y el salon.
+3. Abre `esp32_cam_sender.ino` en Arduino IDE (o usa arduino-cli) con la libreria PubSubClient.
 4. Selecciona la placa ESP32-CAM correspondiente.
 5. Compila y carga el firmware.
 
@@ -258,7 +226,11 @@ Las pruebas de rutas y repositorios usan la base local: necesitan PostgreSQL arr
 ```bash
 cd vision-service
 python test_agente.py
+python test_worker.py
+python test_roles_salon.py
 ```
+
+Pruebas de integracion y de carga con 600 salones simulados: `docs/pruebas.md`.
 
 ## Validacion
 
@@ -291,4 +263,5 @@ El build genera:
 - `docs/roadmap.md`: fases sugeridas por sprint.
 - `frontend/README.md`: ejecucion y estructura del dashboard.
 - `backend/README.md`: API, base de datos, MQTT y scripts.
-- `vision-service/README.md`: instalacion y ejecucion del servicio YOLO.
+- `vision-service/README.md`: workers de vision, modelo de roles y como reentrenarlo.
+- `docs/pruebas.md`: prueba extremo a extremo, de carga, de reintentos y caidas.
